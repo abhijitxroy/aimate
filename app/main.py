@@ -211,7 +211,8 @@ def create_app(store=None, services_factory=Services, client_factory=ai_client, 
     from app.access_lease import lease as request_lease
     register_github_guidance(app,store,auth,services_factory,lambda session:request_lease(owner_store,sessions,session))
     from app.maintenance import register as register_maintenance
-    register_maintenance(app,store,auth,config_lock,active_streams)
+    register_maintenance(app, store, auth, config_lock, active_streams,
+                         lambda session: request_lease(owner_store, sessions, session))
     from app.library import register as register_library
     register_library(app,store,auth,config_lock)
     from app.investigation_workspace import register as register_investigation
@@ -318,7 +319,9 @@ def create_app(store=None, services_factory=Services, client_factory=ai_client, 
         return issue_access(store, body)
 
     @app.delete("/api/access/grants/{grant_id}")
-    def revoke_access(grant_id: str, session=Depends(auth)):
+    async def revoke_access(grant_id: str, session=Depends(auth)):
+        # Order revocation with the synchronous authorization/deletion boundary in cleanup.
+        # The shared config lock is intentionally not used: write preflight can await a connector.
         store.execute("UPDATE access_grants SET revoked=1 WHERE id=?", (grant_id,))
         store.execute("INSERT INTO access_audit (grant_id,operation,created) VALUES (?,?,?)",(grant_id,"revoked",time.time()))
         return {"revoked": grant_id}
@@ -391,7 +394,7 @@ def create_app(store=None, services_factory=Services, client_factory=ai_client, 
         return {"enabled": True, "recovery_codes": codes}
 
     @app.post("/api/logout")
-    def logout(response: Response, session=Depends(auth)):
+    async def logout(response: Response, session=Depends(auth)):
         from app.temporary_chats import close_session
         close_session(session)
         sessions.pop(session["token"], None)
@@ -1227,9 +1230,21 @@ def create_app(store=None, services_factory=Services, client_factory=ai_client, 
     async def decide(aid: str, decision: str, session=Depends(auth)):
         if decision not in {"confirm", "cancel"}:
             raise ValueError("Choose confirm or cancel")
+        from app.access_lease import bind_factory
+        lease_check = request_lease(owner_store, sessions, session)
+        role = session["role"]
+
+        def check_authority():
+            try:
+                lease_check()
+            except ValueError as error:
+                raise HTTPException(403, str(error)) from None
+
+        checked_services = bind_factory(services_factory, check_authority)
         async with config_lock:
+            check_authority()
             action = store.action(aid)
-            role = session.get("role", "admin")
+            store.require_conversation(action["conversation"])
             if action["service"] == "settings" and role != "admin":
                 raise HTTPException(403, "Only an administrator can change connected repositories.")
             if role not in {"admin", "developer"}:
@@ -1252,7 +1267,8 @@ def create_app(store=None, services_factory=Services, client_factory=ai_client, 
                 if demo:
                     raise HTTPException(409, "Demo connections cannot be changed.")
                 from app.repository_settings import prepare_repository
-                candidate, preview = await prepare_repository(config, action["payload"], services_factory)
+                candidate, preview = await prepare_repository(config, action["payload"], checked_services)
+                check_authority()
                 if preview["after"] != action["preview"]["after"]:
                     raise HTTPException(409, "Proposal changed; ask for a new one")
                 store.save_config(candidate)
@@ -1261,10 +1277,11 @@ def create_app(store=None, services_factory=Services, client_factory=ai_client, 
                 store.execute("INSERT INTO audit (action,status,result,created) VALUES (?,?,?,?)",
                               (aid, "completed", json.dumps(result), time.time()))
                 return public_action(store.action(aid))
-            services = services_factory(config)
+            services = checked_services(config)
             original = services.plan(action["service"], action["operation"], action["payload"])
             # Recheck default branch and file SHA immediately before execution.
             plan = await services.prepare(action["service"], action["operation"], action["payload"])
+            check_authority()
             if plan_fingerprint({k: v for k, v in plan.items() if k != "preview"}) != plan_fingerprint(original):
                 raise HTTPException(409, "Proposal changed; ask for a new one")
             claimed = store.execute("UPDATE actions SET status='executing' WHERE id=? AND status='pending'", (aid,))

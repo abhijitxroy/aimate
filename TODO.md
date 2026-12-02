@@ -1,5 +1,9 @@
 # AiMate — next work on the new laptop
 
+SEC-01 adds current-authority checks at write confirmation and reviewed
+cleanup. See [access control](docs/access-control.md) for the supported
+single-process boundary and the handling of already-submitted writes.
+
 Current recheck on **27 November 2026**: the live To-do list contains
 **105 completed and 50 open** tasks. The original audited app list has 32 completed
 and 12 open records; the live total also includes later requests and legacy

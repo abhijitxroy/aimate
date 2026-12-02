@@ -21,5 +21,17 @@ Writes also require the administrator's execution switch, source permissions
 and an explicit confirmation. Configuration changes invalidate old proposals.
 Destructive operations remain administrator-only. Vault unlock is separate.
 
+Confirmation checks the current session and role after waiting for the
+configuration lock and again after preflight. The connector rechecks authority
+before submission, including after a Jenkins crumb request. A request submitted
+before revocation can still finish at the provider. An interrupted in-flight
+write has an unknown outcome and cannot be replayed from the same proposal.
+
+Cleanup checks the lease and reviewed plan under the application lock before
+applying the current dependency checks. Grant revocation and sign-out run on
+the request event loop so they cannot interleave with synchronous cleanup
+after its authorization check. This ordering uses the supported single-process
+server and its in-memory sessions. It does not establish multi-worker guarantees.
+
 Enterprise SSO and sharing selected projects between personal accounts are
 optional future integrations; current accounts remain isolated.

@@ -4,10 +4,10 @@ import time
 import unittest
 from types import SimpleNamespace
 
-from test_app import Store, fixture_config, FakeBlock
+from test_app import Store, create_app, fixture_config, FakeBlock
 from app.access import issue
 from app.access_lease import lease
-from app.agent import run_turn
+from app.agent import propose, run_turn
 from app.connectors import Services
 import httpx
 
@@ -24,6 +24,8 @@ class AccessLeaseTests(unittest.TestCase):
         self.check = lease(self.store, self.sessions, self.session)
 
     def tearDown(self):
+        if hasattr(self, "workspaces"):
+            self.workspaces.close()
         self.store.db.close()
         self.directory.cleanup()
 
@@ -102,3 +104,103 @@ class AccessLeaseTests(unittest.TestCase):
                 await source.aclose()
         asyncio.run(run())
         self.assertEqual(len(calls), 1)
+
+    def test_confirmed_action_rechecks_role_after_preflight(self):
+        asyncio.run(self.race_confirmation("preflight"))
+
+    def test_revocation_after_write_submission_records_unknown_without_replay(self):
+        asyncio.run(self.race_confirmation("submitted"))
+
+    async def race_confirmation(self, boundary):
+        reached, resume = asyncio.Event(), asyncio.Event()
+        writes = []
+
+        async def wait_at_boundary():
+            reached.set()
+            await asyncio.wait_for(resume.wait(), 5)
+
+        async def remote(request):
+            writes.append(request.method)
+            await wait_at_boundary()
+            return httpx.Response(200, json={"id": "synthetic-write"})
+
+        class PausedServices(Services):
+            def __init__(self, config):
+                super().__init__(config, httpx.MockTransport(remote))
+
+            async def prepare(self, service, operation, payload):
+                if boundary == "preflight":
+                    await wait_at_boundary()
+                return self.plan(service, operation, payload)
+
+        app = create_app(self.store, services_factory=PausedServices)
+        self.workspaces = app.state.workspaces
+        transport = httpx.ASGITransport(app=app)
+        grant_id = self.grant["id"]
+        async with (httpx.AsyncClient(transport=transport, base_url="http://testserver") as owner,
+                    httpx.AsyncClient(transport=transport, base_url="http://testserver") as developer):
+            owner_login = await owner.post("/api/login", json={"password": self.store.password})
+            owner_headers = {"X-CSRF-Token": owner_login.json()["csrf"]}
+            login = await developer.post("/api/access/login", json={"role": "developer", "code": self.grant["code"]})
+            self.assertEqual(login.status_code, 200)
+            headers = {"X-CSRF-Token": login.json()["csrf"]}
+            personal, _ = app.state.workspaces.select(grant_id)
+            personal.save_config(fixture_config())
+            config = personal.config()
+            conversation = personal.new_conversation()
+            card = await propose(personal, config, Services(config), conversation,
+                                 {"service": "jira", "operation": "comment_issue",
+                                  "payload": {"issue": "DEMO-123", "body": "Reviewed comment"}})
+            url = f"/api/actions/{card['id']}/confirm"
+            confirmation = asyncio.create_task(developer.post(url, headers=headers))
+            try:
+                await asyncio.wait_for(reached.wait(), 5)
+                if boundary == "preflight":
+                    change = await owner.patch(f"/api/access/grants/{grant_id}", headers=owner_headers,
+                                               json={"role": "viewer"})
+                else:
+                    change = await owner.delete(f"/api/access/grants/{grant_id}", headers=owner_headers)
+                self.assertEqual(change.status_code, 200)
+            finally:
+                resume.set()
+                result = await asyncio.wait_for(confirmation, 5)
+            saved = personal.action(card["id"])
+            if boundary == "preflight":
+                self.assertEqual(result.status_code, 403)
+                self.assertEqual(saved["status"], "pending")
+                self.assertEqual(writes, [])
+            else:
+                self.assertEqual(result.status_code, 200)
+                self.assertEqual(result.json()["status"], "unknown")
+                self.assertEqual(saved["status"], "unknown")
+                replay = await developer.post(url, headers=headers)
+                self.assertIn(replay.status_code, (401, 403))
+                # Simulate restoring the same grant so the action replay guard is
+                # exercised separately from the revoked session check.
+                self.store.execute("UPDATE access_grants SET revoked=0 WHERE id=?", (grant_id,))
+                relogin = await developer.post("/api/access/login",
+                                               json={"role": "developer", "code": self.grant["code"]})
+                replay = await developer.post(url, headers={"X-CSRF-Token": relogin.json()["csrf"]})
+                self.assertEqual(replay.status_code, 409)
+                self.assertEqual(writes, ["POST"])
+
+    def test_jenkins_revocation_during_crumb_fetch_prevents_write(self):
+        methods = []
+
+        def response(request):
+            methods.append(request.method)
+            self.store.execute("UPDATE access_grants SET revoked=1 WHERE id=?", (self.grant["id"],))
+            return httpx.Response(200, json={"crumbRequestField": "Jenkins-Crumb", "crumb": "fixture"})
+
+        async def run():
+            services = Services(fixture_config(), transport=httpx.MockTransport(response))
+            services.access_check = self.check
+            try:
+                plan = services.plan("jenkins", "build_job", {"job": "team/build"})
+                with self.assertRaisesRegex(ValueError, "revoked"):
+                    await services.execute(plan)
+            finally:
+                await services.aclose()
+
+        asyncio.run(run())
+        self.assertEqual(methods, ["GET"])

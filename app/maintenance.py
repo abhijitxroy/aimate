@@ -28,13 +28,16 @@ def preview(store):
             "notice":"Only orphaned, unreferenced attachment text, expired evidence snapshots and a rotated diagnostic log older than seven days. Chats, Diary, tasks, vault, settings, keys, live database files and backups are protected. Deleting database rows does not immediately shrink the database file."}
 
 
-def apply(store, fingerprint):
+def apply(store, fingerprint, *, check=None):
     with store.lock:
-        current=preview(store)
-        if current["fingerprint"]!=fingerprint:
-            raise ValueError("Cleanup dependencies changed. Preview again before confirming.")
         removed={"documents":0,"expired_cache":0,"logs":0,"skipped_logs":0}
         with store.db:
+            store.db.execute("BEGIN IMMEDIATE")
+            if check:
+                check()
+            current=preview(store)
+            if current["fingerprint"]!=fingerprint:
+                raise ValueError("Cleanup dependencies changed. Preview again before confirming.")
             for table,key in (("documents","documents"),("evidence_cache","expired_cache")):
                 for item in current[key]:
                     store.db.execute(f"DELETE FROM {table} WHERE id=?",(item["id"],))
@@ -55,17 +58,26 @@ def apply(store, fingerprint):
         return removed
 
 
-def register(app,store,auth,config_lock,active_streams):
+def register(app,store,auth,config_lock,active_streams,session_lease):
     def permitted(session):
         if session.get("role") not in {"admin","developer"}:
             raise HTTPException(403,"Administrator or developer access required.")
         if active_streams.get(session.get("grant") or "owner",0):
             raise HTTPException(409,"Wait for this workspace's answers to finish before cleanup.")
 
+    def recheck(session, check):
+        try:
+            check()
+        except ValueError as error:
+            raise HTTPException(403, str(error)) from None
+        permitted(session)
+
     @app.get("/api/maintenance")
     async def cleanup_preview(session=Depends(auth)):
         permitted(session)
+        check = session_lease(session)
         async with config_lock:
+            recheck(session, check)
             plan=preview(store)
             session["cleanup_plan"]={"fingerprint":plan["fingerprint"],"expires":time.time()+300}
             return plan
@@ -73,13 +85,18 @@ def register(app,store,auth,config_lock,active_streams):
     @app.post("/api/maintenance/cleanup")
     async def cleanup(request:Request,session=Depends(auth)):
         permitted(session)
+        check = session_lease(session)
         body=await request.json()
-        plan=session.get("cleanup_plan")
-        if (not isinstance(body,dict) or set(body)!={"fingerprint"} or not plan or
-                plan["expires"]<=time.time() or body["fingerprint"]!=plan["fingerprint"]):
-            raise ValueError("Preview cleanup again; the five-minute review has expired or is invalid.")
         async with config_lock:
-            permitted(session)
-            result=apply(store,plan["fingerprint"])
+            plan=session.get("cleanup_plan")
+
+            def confirm():
+                recheck(session, check)
+                if (not isinstance(body,dict) or set(body)!={"fingerprint"} or not plan or
+                        plan["expires"]<=time.time() or body["fingerprint"]!=plan["fingerprint"]):
+                    raise ValueError("Preview cleanup again; the five-minute review has expired or is invalid.")
+
+            confirm()
+            result=apply(store,plan["fingerprint"],check=confirm)
             session.pop("cleanup_plan",None)
             return {"removed":result}
