@@ -35,6 +35,10 @@ On Windows, a reader can temporarily prevent the verified staging folder from
 being renamed. Restore retries that final step for up to 0.9 seconds of waiting
 and stops if a destination appears. A persistent lock or access failure still
 stops the restore. The archive remains available for another attempt.
+If a lock or access issue prevents cleanup, the temporary `.aimate-restore-*`
+folder can remain beside the destination. Restore prints the folder name.
+It may contain private workspace data. Remove it only after the lock or access
+issue is resolved.
 
 ## What is preserved
 

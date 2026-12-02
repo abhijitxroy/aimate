@@ -9,7 +9,7 @@ from pathlib import Path
 import sqlite3
 import tempfile
 import unittest
-from contextlib import closing
+from contextlib import ExitStack, closing
 from unittest.mock import patch
 
 from cryptography.fernet import Fernet
@@ -252,6 +252,91 @@ class PortableBackupTests(unittest.TestCase):
         self.assertEqual(stage.rename.call_count, 2)
         wait.assert_called_once()
         self.assertEqual((self.destination / "keep.txt").read_text(), "preserve")
+
+    @unittest.skipUnless(os.name == "nt", "Windows directory sharing semantics")
+    def test_exhausted_restore_retry_keeps_rename_error_when_cleanup_is_locked(self):
+        self.store("").close()
+        self.export()
+        backup_bytes = self.backup.read_bytes()
+        publish = migration.publish_restore
+        for competing_destination in (False, True):
+            with self.subTest(competing_destination=competing_destination), ExitStack() as handles:
+                self.destination = self.root / f"restored-{competing_destination}"
+                rename_errors = []
+                staging_paths = []
+
+                def publish_while_locked(stage, destination):
+                    staging_paths.append(stage)
+                    handles.enter_context((stage / ".data/app.sqlite3").open("rb"))
+                    try:
+                        publish(stage, destination)
+                    except OSError as error:
+                        rename_errors.append(error)
+                        if competing_destination:
+                            destination.mkdir()
+                            (destination / "keep.txt").write_bytes(b"preserve")
+                        raise
+
+                with (
+                    patch.object(migration, "publish_restore", side_effect=publish_while_locked),
+                    patch.object(migration.time, "sleep", wraps=migration.time.sleep) as wait,
+                    self.assertRaises(OSError) as failure,
+                ):
+                    self.restore()
+
+                self.assertEqual([call.args[0] for call in wait.call_args_list], [0.05, 0.10, 0.25, 0.50])
+                self.assertEqual(self.backup.read_bytes(), backup_bytes)
+                if competing_destination:
+                    self.assertEqual(list(self.destination.iterdir()), [self.destination / "keep.txt"])
+                    self.assertEqual((self.destination / "keep.txt").read_bytes(), b"preserve")
+                else:
+                    self.assertFalse(self.destination.exists())
+                stage = staging_paths[0]
+                self.assertTrue((stage / ".data/app.sqlite3").is_file())
+                rename_error = rename_errors[0]
+                self.assertEqual(Path(rename_error.filename), stage)
+                self.assertIs(failure.exception, rename_error,
+                              f"Rename WinError {rename_error.winerror} was replaced by "
+                              f"cleanup WinError {failure.exception.winerror}")
+                self.assertIn(stage.name, "\n".join(failure.exception.__notes__))
+
+    @unittest.skipUnless(os.name == "nt", "Windows directory sharing semantics")
+    def test_cli_restore_prints_only_the_application_cleanup_warning(self):
+        self.store("").close()
+        self.export()
+        publish = migration.publish_restore
+        staging_paths = []
+        stderr = io.StringIO()
+        argv = ["portable_backup.py", "restore", "--backup", str(self.backup),
+                "--destination", str(self.destination)]
+
+        with ExitStack() as handles:
+            def publish_while_locked(stage, destination):
+                staging_paths.append(stage)
+                handles.enter_context((stage / ".data/app.sqlite3").open("rb"))
+                try:
+                    publish(stage, destination)
+                except OSError as error:
+                    error.add_note(f"Private backup path: {self.backup}")
+                    error.add_note("Could not remove restore staging folder synthetic-private-note.")
+                    raise
+
+            with (
+                patch.object(migration, "dpapi", self.device(self.new_device)),
+                patch.object(migration, "publish_restore", side_effect=publish_while_locked),
+                patch.object(migration.sys, "argv", argv),
+                patch.object(migration.sys, "stderr", stderr),
+                patch.object(migration.getpass, "getpass", return_value=PASSWORD),
+            ):
+                self.assertEqual(migration.main(), 1)
+
+        stage = staging_paths[0]
+        self.assertEqual(stderr.getvalue().splitlines(), [
+            "Backup/restore stopped: Operation failed. Check file permissions, available space "
+            "and that this is the original Windows account.",
+            f"Could not remove restore staging folder {stage.name}. It may contain private workspace data. "
+            "Remove it only after the lock or access issue is resolved.",
+        ])
 
     def test_unsafe_paths_rejected(self):
         for name in ("../escape", "/escape", "app/../escape", "C:/escape",
