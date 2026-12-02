@@ -279,9 +279,12 @@ class JenkinsCheckpointTests(unittest.IsolatedAsyncioTestCase):
                     "x-more-data": "true", "x-text-size": str(prefix_end)})
             elif issue == "interrupted":
                 return httpx.Response(200, stream=InterruptedBody(), headers=response.headers)
+            elif issue == "invalid_utf8":
+                return httpx.Response(200, content=b"\xe2", headers={
+                    "x-text-size": str(prefix_end + 1)})
             return response
 
-        for issue in ("status", "range", "cursor", "stalled", "interrupted"):
+        for issue in ("status", "range", "cursor", "stalled", "interrupted", "invalid_utf8"):
             with self.subTest(issue=issue), self.assertRaises((ValueError, httpx.ReadError)):
                 await self.reader(handler=respond).read(LOG)
             self.assertEqual(self.store.rows("SELECT encrypted FROM jenkins_checkpoints"), prior)

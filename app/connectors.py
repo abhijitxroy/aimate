@@ -202,7 +202,14 @@ class Services:
                     clipped = len(data) > len(excerpt) or capped
                     encoding = r.encoding or "utf-8"
                     next_offset = len(excerpt)
-                    if (clipped and "x-text-size" in r.headers and service == "jenkins"
+                    if checkpoint_log:
+                        try:
+                            decoder = codecs.getincrementaldecoder("utf-8")()
+                            text = decoder.decode(excerpt, final=not clipped)
+                        except UnicodeDecodeError:
+                            raise ValueError("Jenkins returned invalid UTF-8. No checkpoint was advanced.") from None
+                        next_offset -= len(decoder.getstate()[0])
+                    elif (clipped and "x-text-size" in r.headers and service == "jenkins"
                             and path.endswith("/logText/progressiveText")
                             and codecs.lookup(encoding).name == "utf-8"):
                         # Leave a split character for the next page and advance only past decoded bytes.
@@ -218,7 +225,7 @@ class Services:
                     if "x-text-size" in r.headers:
                         result["next_start"] = (str(int((params or {}).get("start", 0)) + next_offset)
                                                 if clipped else r.headers["x-text-size"])
-                        result["more_data"] = clipped or r.headers.get("x-more-data", "").lower() == "true"
+                        result["more_data"] = clipped or r.headers.get("x-more-data", "").strip().lower() == "true"
                 location = r.headers.get("location")
                 if location:
                     result = {"response": result, "location": location}

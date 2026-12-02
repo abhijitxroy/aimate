@@ -42,3 +42,6 @@ saved progress and ordinary Jenkins reads. Local tests use a loopback Jenkins
 fixture and separate Windows processes, including interruption during a
 database write. Live controller annotation behavior, JUnit pagination and a
 physical-device restart remain open under SRCH-02.
+Durable log reads reject malformed UTF-8 without advancing the checkpoint.
+When a valid character crosses the local page boundary, the next read starts
+at that character's first byte.
