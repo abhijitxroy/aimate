@@ -1,5 +1,9 @@
 # AiMate — next work on the new laptop
 
+SRCH-02 adds [durable Jenkins log and sampled report checkpoints](docs/investigation-workspace.md#durable-jenkins-evidence).
+Loopback and process-restart tests cover recovery. Live controller and
+physical-device validation remain open.
+
 SEC-01 adds current-authority checks at write confirmation and reviewed
 cleanup. See [access control](docs/access-control.md) for the supported
 single-process boundary and the handling of already-submitted writes.

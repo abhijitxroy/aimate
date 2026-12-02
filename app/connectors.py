@@ -129,13 +129,14 @@ class Services:
             raise ValueError("Jenkins job is outside your configured scope")
         return "".join("/job/" + quote(part, safe="") for part in value.split("/"))
 
-    async def request(self, service, method, path, *, params=None, body=None, form=None):
+    async def request(self, service, method, path, *, params=None, body=None, form=None, jenkins_checkpoint=False):
         if self.access_check:
             self.access_check()
         cfg = self.section(service)
         if method != "GET" and not cfg.get("token"):
             raise ValueError("Add a GitHub token with write access before preparing or executing changes")
         path = clean_path(path)
+        checkpoint_log = jenkins_checkpoint and path.endswith("/logText/progressiveText")
         base = valid_base(cfg["url"])
         headers = {"Accept": "application/json"}
         auth = None
@@ -178,6 +179,8 @@ class Services:
                     if service == "github" and r.status_code == 404 and not cfg.get("token"):
                         hint = "target not found with public access; private repositories need a GitHub PAT with repository and organization access"
                     raise ValueError(f"{service}: HTTP {r.status_code}; {hint}")
+                if jenkins_checkpoint and (r.status_code != 200 or "content-range" in r.headers):
+                    raise ValueError("Jenkins returned partial evidence. No checkpoint was advanced.")
                 data, capped = bytearray(), False
                 async for chunk in r.aiter_bytes():
                     if self.access_check:
@@ -187,6 +190,9 @@ class Services:
                     if len(chunk) > remaining:
                         capped = True
                         break
+                if checkpoint_log:
+                    from app.jenkins_evidence import validate_log_response
+                    validate_log_response(r.headers, params["start"], len(data), capped)
                 if r.headers.get("content-type", "").startswith("application/json"):
                     if capped:
                         raise ValueError("Response exceeds 2 MB; paginate or reduce fields/depth")
@@ -220,12 +226,15 @@ class Services:
                 self.public_policy.text(result)
             return scrub(result, self.config)
 
-    async def read(self, service, path, params=None):
+    async def read(self, service, path, params=None, *, jenkins_checkpoint=False):
         """A flexible read API, restricted to known endpoint families and configured targets."""
         path = clean_path(path)
         params = dict(params or {})
         if len(params) > 20 or any(not isinstance(v, (str, int, bool)) for v in params.values()):
             raise ValueError("Query parameters must be simple strings/numbers")
+        if jenkins_checkpoint:
+            from app.jenkins_evidence import check_request
+            check_request(service, path, params)
         if service == "github":
             m = re.fullmatch(r"/repos/([^/]+/[^/]+)(?:/(.*))?", path)
             if not m:
@@ -268,9 +277,13 @@ class Services:
                 except (TypeError, ValueError):
                     raise ValueError("Jenkins log start must be a nonnegative byte offset") from None
             cfg = self.section(service)
+            build_read = (r"(?:[1-9][0-9]*|lastBuild|lastCompletedBuild|lastSuccessfulBuild)"
+                          r"/(?:api/json|consoleText|logText/progressiveText|wfapi/describe)")
+            report = r"|[1-9][0-9]*/testReport/api/json" if jenkins_checkpoint else ""
+            suffix = rf"(?:api/json|{build_read}{report})"
             if cfg.get("access") == "all":
                 # Account permissions govern job access; endpoint families remain restricted.
-                match = re.fullmatch(r"((?:/job/[^/]+)+)/(api/json|(?:[1-9][0-9]*|lastBuild|lastCompletedBuild|lastSuccessfulBuild)/(?:api/json|consoleText|logText/progressiveText|wfapi/describe))", path)
+                match = re.fullmatch(rf"((?:/job/[^/]+)+)/{suffix}", path)
                 if path == "/api/json":
                     params["tree"] = "jobs[name,fullName,_class]"
                     params.pop("depth", None)
@@ -284,15 +297,17 @@ class Services:
                 matched = None
                 for job in cfg.get("jobs", []):
                     prefix = self.job_path(job)
-                    if path == prefix + "/api/json" or re.fullmatch(
-                            re.escape(prefix) + r"/(?:[1-9][0-9]*|lastBuild|lastCompletedBuild|lastSuccessfulBuild)/(?:api/json|consoleText|logText/progressiveText|wfapi/describe)", path):
+                    if re.fullmatch(re.escape(prefix) + "/" + suffix, path):
                         matched = job
                         break
                 if matched is None:
                     raise ValueError("Use a configured job/build /api/json or build /consoleText path")
         else:
             raise ValueError("Unknown service")
-        result = await self.request(service, "GET", path, params=params)
+        if jenkins_checkpoint:
+            result = await self.request(service, "GET", path, params=params, jenkins_checkpoint=True)
+        else:
+            result = await self.request(service, "GET", path, params=params)
         if service == "jira" and self.section("jira").get("access") != "all" and isinstance(result, dict) and isinstance(result.get("issues"), list):
             # Defence in depth against an upstream JQL parser behaving differently.
             projects = set(self.section("jira").get("projects", []))

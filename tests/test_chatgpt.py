@@ -72,7 +72,7 @@ class ChatGPTTests(unittest.TestCase):
             self.assertNotIn("max_output_tokens", payload)
             self.assertNotIn("previous_response_id", payload)
             events = [{"type": "response.output_text.delta", "delta": "Repository answer."}]
-            if self.response_mode in {"tool", "proposal"} and self.response_count == 1:
+            if self.response_mode in {"tool", "proposal", "jenkins_checkpoint"} and self.response_count == 1:
                 output = [{"type": "function_call", "call_id": "call1", "namespace": "project",
                            "name": "api_read", "arguments": json.dumps({"service": "github", "path": "/repos/team/repo"})}]
                 events = []
@@ -80,6 +80,10 @@ class ChatGPTTests(unittest.TestCase):
                     output[0].update(name="propose_action", arguments=json.dumps({
                         "service": "github", "operation": "create_issue", "payload": {
                             "repo": "team/repo", "title": "Review build"}, "reason": "User requested it"}))
+                elif self.response_mode == "jenkins_checkpoint":
+                    self.assertIn("read_jenkins_build_evidence", {tool["name"] for tool in payload["tools"][0]["tools"]})
+                    output[0].update(name="read_jenkins_build_evidence",
+                                     arguments=json.dumps({"job": "team/build", "build": 12, "kind": "log"}))
             else:
                 output = [{"type": "message", "role": "assistant", "content": [
                     {"type": "output_text", "text": "Repository answer.", "annotations": []}]}]
@@ -94,6 +98,8 @@ class ChatGPTTests(unittest.TestCase):
                 result = next(i for i in payload["input"] if i.get("type") == "function_call_output")
                 self.assertEqual(result["call_id"], "call1")
                 self.assertIn("evidence", result["output"])
+            if self.response_mode == "jenkins_checkpoint" and self.response_count == 2:
+                self.assertEqual(len(self.store.rows("SELECT encrypted FROM jenkins_checkpoints")), 1)
             if self.response_mode == "usage_error":
                 events.append({"type": "response.failed", "response": {"error": {
                     "code": "subscription_sharing_usage_limit_exceeded"}}})
@@ -261,6 +267,34 @@ class ChatGPTTests(unittest.TestCase):
         self.assertNotIn("github.example", payload["instructions"])
         self.assertEqual(events[-1]["quality"]["input_evidence"], "input:current-message")
 
+    def test_responses_jenkins_checkpoint_commits_before_sending_tool_result(self):
+        from app.connectors import Services
+        from test_jenkins_evidence import JenkinsFixture
+
+        self.connect()
+        self.response_mode = "jenkins_checkpoint"
+        config = fixture_config()
+        config["ai"] = {"provider": "chatgpt", "model": "test-model"}
+        self.store.save_config(config)
+        cid = self.store.new_conversation()
+        fixture = JenkinsFixture()
+
+        async def run():
+            transport = httpx.MockTransport(lambda request: fixture.response(request.url))
+            return [event async for event in run_turn(
+                self.store, cid, "Read the Jenkins build log for team/build #12.",
+                services_factory=lambda config: Services(config, transport),
+                chatgpt=self.connection, model_mode="standard")]
+
+        events = asyncio.run(run())
+        self.assertTrue(any(event["event"] == "source" and event["url"].endswith("/progressiveText")
+                            for event in events))
+        self.assertEqual(len(self.store.rows("SELECT encrypted FROM jenkins_checkpoints WHERE conversation=?", (cid,))), 1)
+        request = [request for request in self.requests if request.url.path == "/v1/responses"][-1]
+        reply = next(item for item in json.loads(request.content)["input"]
+                     if item.get("type") == "function_call_output")
+        self.assertEqual(json.loads(reply["output"])["checkpoint"]["next_start"], 23_999)
+
     def test_read_mode_explains_missing_settings_without_exposing_write_tool_or_tokens(self):
         self.connect()
         config = fixture_config()
@@ -280,7 +314,7 @@ class ChatGPTTests(unittest.TestCase):
                          ["api_read", "configure_repository", "search_knowledge", "read_past_conversation",
                           "read_knowledge_record", "read_saved_turn",
                           "read_github_file", "read_pr_manifest", "review_coverage", "read_attachment", "read_requested_repository",
-                          "find_repository_files", "search_repository_text", "ask_user"])
+                          "find_repository_files", "search_repository_text", "read_jenkins_build_evidence", "ask_user"])
         instructions = payload["instructions"]
         self.assertIn('"change_proposals_enabled": false', instructions)
         self.assertIn('"github": false', instructions)

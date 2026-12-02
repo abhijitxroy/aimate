@@ -14,6 +14,7 @@ from app.vault import TOOL as VAULT_TOOL, read as read_vault, redactions as vaul
 from app.review import TOOLS as REVIEW_TOOLS, read as read_review
 from app.read_batch import read_evidence, prefetch_reads
 from app.evidence_cache import EvidenceCache
+from app.jenkins_evidence import Checkpoints as JenkinsCheckpoints, TOOL_NAME as JENKINS_EVIDENCE_TOOL, tools as jenkins_evidence_tools
 from app.documents import TOOLS as DOCUMENT_TOOLS, read as read_document
 from app.github_guidance import guidance as github_guidance
 from app.repository_discovery import TOOL as DISCOVERY_TOOL, Discovery, enabled as discovery_enabled, guidance as discovery_guidance
@@ -196,7 +197,9 @@ def tools_for(config):
     if config.get("_private"):
         return TOOLS[:1] + REVIEW_TOOLS + DOCUMENT_TOOLS + discovery + search + quality + local
     admin_tools = ([REPOSITORY_TOOL] + ([VAULT_TOOL] if config.get("_vault_ai_access") else [])) if config.get("_role", "admin") == "admin" else []
-    return (TOOLS if config.get("allow_writes") else TOOLS[:1]) + admin_tools + MEMORY_TOOLS + REVIEW_TOOLS + DOCUMENT_TOOLS + discovery + search + quality + local + knowledge
+    return ((TOOLS if config.get("allow_writes") else TOOLS[:1]) + admin_tools + MEMORY_TOOLS
+            + REVIEW_TOOLS + DOCUMENT_TOOLS + discovery + search + quality + local + knowledge
+            + jenkins_evidence_tools(config))
 
 
 def action_capabilities(config):
@@ -405,6 +408,7 @@ async def run_turn(store, cid, question, *, client_factory=ai_client, services_f
     if not config.get("_private"):
         system += scrub(investigation_context(store, cid, question), config)
     services = services_factory(config)
+    jenkins_checkpoints = JenkinsCheckpoints(store, cid, config, services) if jenkins_evidence_tools(config) else None
     discovery = Discovery(config,question,services_factory,access_check)
     if services is not None:
         services.evidence_cache = EvidenceCache(store, config, question)
@@ -575,6 +579,9 @@ async def run_turn(store, cid, question, *, client_factory=ai_client, services_f
                         result = recall(store, cid, call["name"], args)
                     elif call["name"] == "read_attachment":
                         result = read_document(store,cid,args)
+                    elif call["name"] == JENKINS_EVIDENCE_TOOL:
+                        result = await jenkins_checkpoints.read(args)
+                        yield {"event": "source", "url": result["source"]}
                     elif call["name"] in {tool["name"] for tool in REVIEW_TOOLS}:
                         result = await read_review(services, call["name"], args, store, cid)
                         if result.get("source"):
@@ -610,7 +617,7 @@ async def run_turn(store, cid, question, *, client_factory=ai_client, services_f
                     quality.observe(call["name"], result)
                     text = json.dumps(result if call["name"] == "read_vault_entry" else scrub(result, config), ensure_ascii=False)
                     log_page = args.get("service") == "jenkins" and isinstance(result.get("data"), dict) and "next_start" in result["data"]
-                    if len(text) > 24_000 and not log_page:
+                    if len(text) > 24_000 and not log_page and call["name"] != JENKINS_EVIDENCE_TOOL:
                         text = text[:24_000] + "\n[truncated; narrow the query or paginate]"
                     results.append({"type": "tool_result", "tool_use_id": call["id"], "content": text})
                     yield {"event": "tool_done", "name": call["name"], "ok": True}
@@ -741,6 +748,7 @@ async def _run_chatgpt_turn(store, cid, question, connection, services_factory, 
                  "tools": [{"type": "function", "name": t["name"], "description": t["description"],
                             "parameters": t["input_schema"], "strict": False} for t in tools]}
     services = services_factory(config)
+    jenkins_checkpoints = JenkinsCheckpoints(store, cid, config, services) if jenkins_evidence_tools(config) else None
     if services is not None:
         services.evidence_cache = EvidenceCache(store, config, question)
     evidence = {}
@@ -920,6 +928,9 @@ async def _run_chatgpt_turn(store, cid, question, connection, services_factory, 
                     result = recall(store, cid, name, args)
                 elif name == "read_attachment":
                     result = read_document(store,cid,args)
+                elif name == JENKINS_EVIDENCE_TOOL:
+                    result = await jenkins_checkpoints.read(args)
+                    yield {"event": "source", "url": result["source"]}
                 elif name in {tool["name"] for tool in REVIEW_TOOLS}:
                     result = await read_review(services, name, args, store, cid)
                     if result.get("source"):
@@ -958,7 +969,7 @@ async def _run_chatgpt_turn(store, cid, question, connection, services_factory, 
                 quality.observe(name, result)
                 value = json.dumps(result if name == "read_vault_entry" else scrub(result, config), ensure_ascii=False)
                 log_page = args.get("service") == "jenkins" and isinstance(result.get("data"), dict) and "next_start" in result["data"]
-                if len(value) > 24_000 and not log_page:
+                if len(value) > 24_000 and not log_page and name != JENKINS_EVIDENCE_TOOL:
                     value = value[:24_000] + "\n[truncated; narrow the query or paginate]"
                 yield {"event": "tool_done", "name": name, "ok": True}
             except (ValueError, KeyError, TypeError, httpx.HTTPError) as exc:
