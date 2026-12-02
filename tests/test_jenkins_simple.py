@@ -99,6 +99,31 @@ class JenkinsSimpleTests(unittest.TestCase):
         self.assertEqual(b"".join(pages), body)
         self.assertEqual(starts, list(range(0, len(body), 24000)))
 
+    def test_progressive_log_resumes_before_split_utf8_character(self):
+        path = "/job/team/job/build/11/logText/progressiveText"
+        prefix = "x" * 23_999
+        tail = "🧪 validation finished\n"
+        body = (prefix + tail).encode("utf-8")
+
+        def remote(request):
+            start = int(request.url.params["start"])
+            return httpx.Response(200, content=body[start:], headers={
+                "Content-Type": "text/plain; charset=UTF-8",
+                "X-Text-Size": str(len(body)),
+            })
+
+        cfg = self.config()
+        transport = httpx.MockTransport(remote)
+        first = asyncio.run(Services(cfg, transport).read("jenkins", path, {"start": 0}))["data"]
+        self.assertTrue(first["more_data"])
+        self.assertEqual(first["text"], prefix)
+        self.assertEqual(first["next_start"], str(len(prefix)))
+        resumed = asyncio.run(Services(cfg, transport).read(
+            "jenkins", path, {"start": first["next_start"]}))["data"]
+        self.assertFalse(resumed["more_data"])
+        self.assertEqual(resumed["next_start"], str(len(body)))
+        self.assertEqual(first["text"] + resumed["text"], prefix + tail)
+
     def test_advanced_selected_scope_remains_restricted(self):
         cfg=self.config(mode="advanced",access="selected",jobs=["team/build"])
         service=Services(cfg)
