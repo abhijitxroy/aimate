@@ -158,6 +158,8 @@ class Services:
                     headers[field] = c["crumb"]
                 elif crumb.status_code not in (403, 404):
                     raise ValueError(f"Jenkins crumb request returned HTTP {crumb.status_code}")
+            if self.access_check:
+                self.access_check()
             async with client.stream(method, base + path, params=params, json=body, data=form, headers=headers) as r:
                 if self.access_check:
                     self.access_check()
