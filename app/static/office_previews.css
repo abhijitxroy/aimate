@@ -1,0 +1,23 @@
+.office-upload-preview {
+  width: min(760px, calc(100% - 2rem));
+  max-height: calc(100dvh - 2rem);
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+.office-upload-preview > header {
+  display: flex;
+  justify-content: space-between;
+  align-items: start;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.office-upload-preview > header h2 { margin: 0; }
+.office-upload-preview > header button { flex: none; }
+.office-upload-preview select { max-width: 100%; }
+.office-preview-content { line-height: 1.55; }
+.office-preview-content p { white-space: pre-wrap; }
+.office-preview-content :is(h3, h4) { margin-block: 1em .4em; }
+.office-preview-grid { overflow-x: auto; margin-block: .8em; }
+.office-preview-grid table { border-collapse: collapse; inline-size: 100%; }
+.office-preview-grid :is(th, td) { padding: 6px 9px; border-bottom: 1px solid var(--line); text-align: start; }
+.office-preview-grid th { color: var(--text); background: var(--panel); }
