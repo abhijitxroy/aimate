@@ -30,6 +30,7 @@ class IntelSignInTests(unittest.TestCase):
         self.grant = issue(self.store, {"name": "Intel test user", "role": "viewer"})["id"]
         self.key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
         self.claim_overrides = {}
+        self.provider_overrides = {}
         self.exchanges = 0
         signin = IntelSignIn(self.issuer, self.client_id, "", self.origin,
                            {"approved-subject": (self.grant, {"sample.id", "00123456"})},
@@ -40,6 +41,8 @@ class IntelSignInTests(unittest.TestCase):
 
     def provider(self, request):
         path = request.url.path
+        if path in self.provider_overrides:
+            return httpx.Response(200, json=self.provider_overrides[path])
         if path == "/.well-known/openid-configuration":
             return httpx.Response(200, json={
                 "issuer": self.issuer, "authorization_endpoint": self.issuer + "/authorize",
@@ -138,3 +141,16 @@ class IntelSignInTests(unittest.TestCase):
         self.store.execute("UPDATE access_grants SET role='admin' WHERE id=?", (self.grant,))
         self.assertEqual(self.client.get("/api/state").status_code, 401)
         self.assertEqual(self.finish(self.start("sample.id")).headers["location"], "/?intel_signin=failed")
+
+    def test_malformed_provider_documents_fail_without_creating_a_session(self):
+        self.provider_overrides = {"/.well-known/openid-configuration": {
+            "issuer": self.issuer, "authorization_endpoint": {"url": "https://identity.example"}}}
+        start = self.client.post("/api/auth/intel/start", json={"identifier": "sample.id"})
+        self.assertEqual(start.status_code, 502)
+        for path, payload in [("/keys", {"keys": [None]}), ("/token", {"id_token": ["invalid"]})]:
+            with self.subTest(path=path):
+                self.provider_overrides = {path: payload}
+                state = self.start("sample.id")
+                for _ in range(2):
+                    self.assertEqual(self.finish(state).headers["location"], "/?intel_signin=failed")
+                self.assertEqual(self.client.get("/api/state").status_code, 401)

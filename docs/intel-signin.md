@@ -30,3 +30,7 @@ Example binding with fictional values:
 ```
 
 The grant controls the person’s role, expiration, revocation, and separate workspace. GitHub, Jira, and Jenkins still use their configured service connections. AiMate’s existing local administrator and access-code sign-in methods remain available. Set `AIMATE_INTEL_SIGNIN=0` and restart to disable Intel sign-in.
+
+Malformed provider discovery, token, and key-set responses produce a generic
+sign-in error without creating an AiMate session. A callback that reaches the
+provider exchange consumes the sign-in attempt. Start again to retry.

@@ -34,6 +34,8 @@ def normalize_identifier(value):
 
 
 def https_url(value):
+    if not isinstance(value, str):
+        raise ValueError("Intel SSO requires HTTPS provider URLs.")
     url = urlsplit(value)
     if url.scheme != "https" or not url.hostname or url.username or url.password or url.query or url.fragment:
         raise ValueError("Intel SSO requires HTTPS provider URLs.")
@@ -105,7 +107,10 @@ class IntelSignIn:
             raise ValueError("Unsupported Intel SSO signing key.")
         response = await client.get(metadata["jwks_uri"])
         response.raise_for_status()
-        keys = [key for key in response.json()["keys"] if key.get("kid") == header["kid"]
+        jwks = response.json()["keys"]
+        if not isinstance(jwks, list) or any(not isinstance(key, dict) for key in jwks):
+            raise ValueError("Invalid Intel SSO key set.")
+        keys = [key for key in jwks if key.get("kid") == header["kid"]
                 and key.get("use", "sig") == "sig" and key.get("kty") == "RSA"]
         if len(keys) != 1:
             raise ValueError("Intel SSO signing key was not found.")
@@ -171,7 +176,10 @@ class IntelSignIn:
                 async with self.client() as client:
                     token = await client.post(metadata["token_endpoint"], data=payload)
                     token.raise_for_status()
-                    subject = await self.subject(client, metadata, token.json()["id_token"], nonce)
+                    id_token = token.json()["id_token"]
+                    if not isinstance(id_token, str):
+                        raise ValueError("Invalid Intel SSO ID token.")
+                    subject = await self.subject(client, metadata, id_token, nonce)
                 grant_id, identifiers = self.bindings[subject]
             except (httpx.HTTPError, jwt.PyJWTError, KeyError, TypeError, ValueError):
                 return failed
