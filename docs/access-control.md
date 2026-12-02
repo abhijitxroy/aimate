@@ -33,5 +33,7 @@ the request event loop so they cannot interleave with synchronous cleanup
 after its authorization check. This ordering uses the supported single-process
 server and its in-memory sessions. It does not establish multi-worker guarantees.
 
-Enterprise SSO and sharing selected projects between personal accounts are
-optional future integrations; current accounts remain isolated.
+Optional [Intel sign-in](intel-signin.md) uses an approved OpenID Connect
+registration and binds each verified identity to an existing delegated access
+grant. The grant controls revocation, role, and isolated workspace. Live
+organizational validation remains open.

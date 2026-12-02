@@ -98,6 +98,33 @@ class BrowserRegressionTests(unittest.TestCase):
     def tearDown(self):
         self.context.close()
 
+    def test_intel_signin_is_optional_and_opens_the_fixture_provider(self):
+        with self.browser.new_context() as context:
+            page = context.new_page()
+            page.goto(self.url)
+            self.expect(page.locator("#intelLoginForm")).to_be_hidden()
+            self.expect(page.locator("#loginForm")).to_be_visible()
+            page.route("**/api/mode", lambda route: route.fulfill(json={
+                "demo": False, "dev_login": True, "intel_signin": True,
+            }))
+            destination = f"{self.url}/oidc-fixture"
+            captured = []
+
+            def start(route):
+                captured.append(route.request.post_data_json)
+                route.fulfill(json={"authorization_url": destination})
+
+            page.route("**/api/auth/intel/start", start)
+            page.route("**/oidc-fixture", lambda route: route.fulfill(body="Fixture identity page"))
+            page.reload()
+            form = page.locator("#intelLoginForm")
+            self.expect(form).to_be_visible()
+            self.expect(page.locator("#loginForm")).to_be_visible()
+            form.locator("input").fill("sample.id")
+            form.get_by_role("button", name="Continue with Intel").click()
+            self.expect(page).to_have_url(destination)
+            self.assertEqual(captured, [{"identifier": "sample.id"}])
+
     def local_settings(self):
         self.page.locator("#headerSettings").click()
         self.page.locator('[name="ai.provider"]').select_option("local")

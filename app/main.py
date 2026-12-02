@@ -26,6 +26,7 @@ from app.model_routing import MODES
 from app.attachment_limits import document_bytes, upload_body_bytes
 from app.otp import Authenticator
 from app.access import authorize, capabilities, permits_operation, change_role, verify_otp as verify_access_otp, issue as issue_access, verify as verify_access
+from app.intel_signin import CALLBACK as INTEL_CALLBACK, DELEGATED_ROLES, IntelSignIn
 
 
 class OAuthLogFilter(logging.Filter):
@@ -84,6 +85,7 @@ def create_app(store=None, services_factory=Services, client_factory=ai_client, 
     if production and not demo and not authenticator.status()["enabled"]:
         raise ValueError("Production requires an enrolled authenticator. Set up OTP locally with the same data directory before starting production.")
     sessions, attempts, chat_limits, chat_locks = {}, {}, {}, {}
+    intel_signin = None if demo or public_showcase else IntelSignIn.from_environment(public_url)
     active_streams = {}
     config_lock = asyncio.Lock()
     connection_locks = {service: asyncio.Lock() for service in SERVICES}
@@ -120,6 +122,7 @@ def create_app(store=None, services_factory=Services, client_factory=ai_client, 
     async def browser_boundary(request, call_next):
         oauth_callback = (request.method == "GET" and request.url.path == "/auth/callback"
                           and not public_url and not demo and request.url.hostname == "127.0.0.1")
+        intel_callback = bool(intel_signin and request.method == "GET" and request.url.path == INTEL_CALLBACK)
         # A redirect chain keeps Sec-Fetch-Site: cross-site on the final document.
         # The public entry HTML is safe to navigate to; authenticated APIs remain
         # protected by the origin boundary, session and CSRF checks.
@@ -127,11 +130,11 @@ def create_app(store=None, services_factory=Services, client_factory=ai_client, 
                             and request.headers.get("sec-fetch-mode") == "navigate"
                             and request.headers.get("sec-fetch-dest") == "document")
         origin = request.headers.get("origin")
-        if origin and not oauth_callback:
+        if origin and not (oauth_callback or intel_callback):
             host = request.headers.get("host", "")
             if origin != (public_url or "http://" + host):
                 return Response("Cross-origin requests are refused", status_code=403)
-        if request.headers.get("sec-fetch-site") == "cross-site" and not (oauth_callback or entry_navigation):
+        if request.headers.get("sec-fetch-site") == "cross-site" and not (oauth_callback or intel_callback or entry_navigation):
             return Response("Cross-site requests are refused", status_code=403)
         body_limit = 12_000_000 if request.url.path in {"/api/chat", "/api/attachments/pdf", "/api/attachments/document"} else 250_000
         if request.url.path in {"/api/attachments/pdf", "/api/attachments/document"}:
@@ -191,7 +194,8 @@ def create_app(store=None, services_factory=Services, client_factory=ai_client, 
             raise HTTPException(403, "Refresh the page and retry (CSRF token)")
         if session.get("grant"):
             rows = owner_store.rows("SELECT revoked,expires,role FROM access_grants WHERE id=?", (session["grant"],))
-            if not rows or rows[0]["revoked"] or rows[0]["expires"] <= time.time():
+            if (not rows or rows[0]["revoked"] or rows[0]["expires"] <= time.time()
+                    or (session.get("sso_subject") and rows[0]["role"] not in DELEGATED_ROLES)):
                 from app.temporary_chats import close_session
                 close_session(session)
                 sessions.pop(token, None)
@@ -256,15 +260,18 @@ def create_app(store=None, services_factory=Services, client_factory=ai_client, 
                 **({"public_showcase": True} if public_showcase else {}),
                 "otp_enabled": authenticator.status()["enabled"],
                 "environment": "production" if production else "development",
-                "dev_login": local_development(request)}
+                "dev_login": local_development(request),
+                **({"intel_signin": True} if intel_signin else {})}
 
     @app.get("/healthz")
     def health():
         return {"status": "ok"}
 
-    def issue_session(response, role="admin", grant=None):
+    def issue_session(response, role="admin", grant=None, *, sso_subject=None, sso_issuer=None):
         token, csrf = secrets.token_urlsafe(32), secrets.token_urlsafe(32)
         sessions[token] = {"csrf": csrf, "created": time.time(), "token": token, "role": role, "grant": grant, "private_chats":{}}
+        if sso_subject is not None:
+            sessions[token].update(sso_subject=sso_subject, sso_issuer=sso_issuer)
         response.set_cookie("project_session", token, httponly=True, secure=bool(public_url),
                             samesite="strict", max_age=12 * 3600, path="/")
         return {"csrf": csrf}
@@ -294,6 +301,9 @@ def create_app(store=None, services_factory=Services, client_factory=ai_client, 
         if len(recent) >= 8:
             raise HTTPException(429, "Too many attempts; wait one minute")
         attempts[key] = recent + [now]
+
+    if intel_signin:
+        intel_signin.register(app, owner_store, issue_session, limit_login)
 
     @app.post("/api/access/login")
     async def access_login(request: Request, response: Response):
