@@ -31,6 +31,11 @@ To choose another new folder: `.\Restore-AiMate.ps1 -Destination 'D:\AiMate'`.
 With multiple backups: `.\Restore-AiMate.ps1 -Backup '.\AiMate-20261123-120000.aimate-backup'`.
 Existing destination folders are never overwritten.
 
+On Windows, a reader can temporarily prevent the verified staging folder from
+being renamed. Restore retries that final step for up to 0.9 seconds of waiting
+and stops if a destination appears. A persistent lock or access failure still
+stops the restore. The archive remains available for another attempt.
+
 ## What is preserved
 
 - Current app code, including local uncommitted changes and `.env` if present.

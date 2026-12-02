@@ -213,6 +213,46 @@ class PortableBackupTests(unittest.TestCase):
         with closing(connect(restored / "app.sqlite3", key)) as db:
             self.assertEqual(db.execute("SELECT count(*) FROM conversations").fetchone()[0], 1)
 
+    @unittest.skipUnless(os.name == "nt", "Windows directory sharing semantics")
+    def test_restore_retries_a_real_temporary_windows_file_lock(self):
+        self.store("").close()
+        self.export()
+        publish = migration.publish_restore
+
+        def with_open_database(stage, destination):
+            with (stage / ".data/app.sqlite3").open("rb") as reader:
+                # A Windows reader without delete sharing blocks renaming its parent.
+                with self.assertRaises(PermissionError) as blocked:
+                    stage.rename(destination)
+                self.assertIn(blocked.exception.winerror, (5, 32, 33))
+                self.assertFalse(destination.exists())
+                with patch.object(migration.time, "sleep", side_effect=lambda _: reader.close()) as wait:
+                    publish(stage, destination)
+                wait.assert_called_once()
+
+        with patch.object(migration, "publish_restore", side_effect=with_open_database):
+            self.restore()
+        with closing(connect(self.destination / ".data/app.sqlite3", self.keys[""], readonly=True)) as restored:
+            self.assertEqual(restored.execute("SELECT count(*) FROM conversations").fetchone(), (1,))
+        self.assertFalse(list(self.root.glob(".aimate-restore-*")))
+
+    @unittest.skipUnless(os.name == "nt", "Windows directory sharing semantics")
+    def test_restore_retry_never_overwrites_a_destination_created_while_waiting(self):
+        from unittest.mock import Mock
+
+        stage = Mock()
+        stage.rename.side_effect = PermissionError(13, "access denied", None, 5)
+        def create_destination(_):
+            self.destination.mkdir()
+            (self.destination / "keep.txt").write_text("preserve")
+
+        with patch.object(migration.time, "sleep", side_effect=create_destination) as wait:
+            with self.assertRaises(PermissionError):
+                migration.publish_restore(stage, self.destination)
+        self.assertEqual(stage.rename.call_count, 2)
+        wait.assert_called_once()
+        self.assertEqual((self.destination / "keep.txt").read_text(), "preserve")
+
     def test_unsafe_paths_rejected(self):
         for name in ("../escape", "/escape", "app/../escape", "C:/escape",
                      "app\\escape", "app//escape", "app/./escape"):

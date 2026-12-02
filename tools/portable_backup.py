@@ -11,6 +11,7 @@ import shutil
 import sqlite3
 import sys
 import tempfile
+import time
 from datetime import datetime, timezone
 from contextlib import closing
 import zipfile
@@ -210,6 +211,24 @@ def export_backup(source, data_dir, output, password):
     return manifest
 
 
+def publish_restore(stage, destination):
+    # Windows denies directory rename while a descendant is open without
+    # delete sharing, even after all AiMate database handles have closed.
+    delays = iter((0.05, 0.10, 0.25, 0.50))
+    while True:
+        try:
+            stage.rename(destination)
+            return
+        except OSError as error:
+            if (os.name != "nt" or getattr(error, "winerror", None) not in (5, 32, 33)
+                    or os.path.lexists(destination)):
+                raise
+            delay = next(delays, None)
+            if delay is None:
+                raise
+            time.sleep(delay)
+
+
 def restore_backup(backup, destination, password):
     backup, destination = Path(backup).resolve(), Path(destination).resolve()
     if destination.exists():
@@ -281,7 +300,7 @@ def restore_backup(backup, destination, password):
                     if counts(db) != store["counts"]:
                         raise ValueError("Encrypted restore changed saved-record counts.")
             # Race-safe on Windows: rename fails if destination has appeared.
-            stage.rename(destination)
+            publish_restore(stage, destination)
         except BaseException:
             if stage.resolve().parent != destination.parent.resolve() or not stage.name.startswith(".aimate-restore-"):
                 raise ValueError("Restore cleanup target was unsafe; temporary files were preserved.")
