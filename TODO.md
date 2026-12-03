@@ -158,6 +158,10 @@ No deployment destination or external spending is authorized by this to-do alone
 CHAT-02 request admission now checks the body and reply slot before writing
 attachments. Configurable chat limits and reply regeneration have separate
 implementation and verification work.
+Batch 04 adds owner-configurable bounded limits and saved, read-only alternative
+replies. See [Chat limits and reply regeneration](docs/chat-limits-and-regeneration.md)
+for defaults, provider coverage and replay safeguards. Live provider validation
+remains open.
 
 ## Planning estimates
 

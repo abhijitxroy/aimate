@@ -4,6 +4,19 @@ import json
 MAX_HISTORY = 60000
 
 
+def readable_messages(messages):
+    """Keep visible chat context while dropping provider-specific blocks."""
+    result = []
+    for message in messages:
+        content = message["content"]
+        if isinstance(content, list):
+            content = "\n\n".join(block["text"] for block in content
+                                  if block.get("type") == "text" and block.get("text"))
+        if content:
+            result.append({"role": message["role"], "content": content})
+    return result
+
+
 def compact(turn, ident):
     for message in turn:
         content = message.get("content")

@@ -17,7 +17,10 @@ class PersonalStore(Store):
     def config(self):
         config = super().config()
         # A personal credential never grants permission to execute a change.
-        enabled = bool(self.owner.config().get("allow_writes"))
+        owner_config = self.owner.config()
+        enabled = bool(owner_config.get("allow_writes"))
+        if "_chat_limits" in owner_config:
+            config["_chat_limits"] = owner_config["_chat_limits"]
         config["allow_writes"] = enabled
         config["_version"] = hashlib.sha256(
             (config.get("_version", "") + ":" + str(enabled)).encode()).hexdigest()
@@ -28,7 +31,7 @@ class PersonalStore(Store):
         if (ai.get("provider") == "bedrock" and ai.get("bedrock_auth") == "iam"
                 and not (ai.get("aws_access_key") and ai.get("aws_secret_key"))):
             raise ValueError("Add your own AWS access key and secret, or use a Bedrock API key. Personal workspaces cannot use the server's AWS credentials.")
-        personal = {k: v for k, v in config.items() if k not in {"allow_writes", "_version"}}
+        personal = {k: v for k, v in config.items() if k not in {"allow_writes", "_version", "_chat_limits"}}
         super().save_config(personal)
 
 

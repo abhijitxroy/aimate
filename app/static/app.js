@@ -431,6 +431,39 @@ async function syncConnections() {
   return connectionSync;
 }
 
+const chatLimitLabels = {
+  parallel: "Simultaneous replies", history_turns: "Recent turns in AI context",
+  question_chars: "Question characters", body_bytes: "Request bytes",
+  attachments: "Files per message", images: "Images per message", output_tokens: "Output tokens per supported model call",
+};
+let chatLimits = {};
+let replyRegeneration = false;
+let regeneratePending = false;
+function renderChatLimits(values, bounds) {
+  chatLimits = values || {};
+  $("#chatLimitSettings").hidden = !bounds;
+  if (!bounds) return;
+  $("#chatLimitFields").replaceChildren(...Object.entries(bounds).map(([key, [min, max]]) => {
+    const label = element("label", "", chatLimitLabels[key]);
+    const input = document.createElement("input");
+    Object.assign(input, { type: "number", min, max, step: 1, required: true, value: values[key] });
+    input.setAttribute("form", "chatLimitPolicyForm");
+    input.dataset.limit = key;
+    label.append(input);
+    return label;
+  }));
+}
+$("#saveChatLimits").onclick = async () => {
+  const inputs = [...$("#chatLimitFields").querySelectorAll("input")];
+  if (!inputs.every(input => input.reportValidity())) return;
+  const status = $("#chatLimitStatus");
+  try {
+    chatLimits = await api("/api/admin/chat-limits", {method: "PUT", body: JSON.stringify(
+      Object.fromEntries(inputs.map(input => [input.dataset.limit, input.valueAsNumber])))});
+    status.textContent = "Chat limits saved.";
+  } catch (error) { status.textContent = error.message; }
+};
+
 async function refreshState() {
   const state = await api("/api/state");
   if(state.message_favorites===false) {window.AiMateFeatures={...window.AiMateFeatures,messageFavorites:false};}
@@ -446,6 +479,8 @@ async function refreshState() {
   $("#attachText").title = `Attach a file · documents up to ${Number($("#attachText").dataset.documentBytes)/(1024*1024)} MB`;
   csrf = state.csrf;
   config = state.config;
+  renderChatLimits(state.chat_limits, state.chat_limit_bounds);
+  replyRegeneration = state.reply_regeneration === true;
   $(".footnote").textContent = state.public_showcase
     ? "Personal sources only. Use your local office workspace for authorized work connections."
     : "The assistant uses your configured scope and token permissions. Review its evidence and proposed changes.";
@@ -900,6 +935,66 @@ function openConversation(id, title = "Project conversation", allowBusy = false)
   return pending.finally(() => { if (openingChat === pending) openingChat = null; });
 }
 
+function renderRegeneration(bot, turn, conversationId) {
+  for (const attempt of Object.values(turn.usage?.regenerations || {})) {
+    const detail = element("details", "trace");
+    if (attempt.status === "saved") {
+      detail.append(element("summary", "", `Alternative reply · ${attempt.usage?.model || "AI"}`));
+      const body = element("div", "");
+      renderAnswer(body, attempt.text);
+      detail.append(body);
+    } else {
+      detail.append(element("summary", "", "Previous regeneration has no saved answer"),
+        element("p", "hint", "It may have incurred usage. Starting again sends a new request."));
+    }
+    bot.root.append(detail);
+  }
+  if (!replyRegeneration) return;
+  const button = element("button", "", "Regenerate with selected model");
+  button.type = "button";
+  const status = element("p", "hint");
+  status.setAttribute("role", "status");
+  bot.root.append(button, status);
+  button.onclick = async () => {
+    if (regeneratePending || cid !== conversationId) return;
+    const picker = $("#modelMode");
+    const model = picker.selectedOptions[0]?.dataset.manualModel;
+    const mode = model ? "manual" : picker.value;
+    const request = {turn_id: turn.id, id: crypto.randomUUID().replaceAll("-", "")};
+    const version = navigationVersion;
+    regeneratePending = button.disabled = true;
+    status.textContent = "Generating an alternative reply…";
+    try {
+      const result = await fetch("/api/chat", {method: "POST", headers: {
+        "Content-Type": "application/json", "X-CSRF-Token": csrf,
+      }, body: JSON.stringify({conversation: conversationId, regeneration: request, model_mode: mode,
+        ...(model ? {manual_model: model} : {})})});
+      if (!result.ok) throw new Error((await result.json()).detail || "Regeneration could not start.");
+      const reader = result.body.pipeThrough(new TextDecoderStream()).getReader();
+      let pending = "", saved = false;
+      while (true) {
+        const {value, done} = await reader.read();
+        if (done) break;
+        pending += value;
+        const events = pending.split("\n\n");
+        pending = events.pop();
+        for (const entry of events) {
+          if (!entry.startsWith("data: ")) continue;
+          const event = JSON.parse(entry.slice(6));
+          if (event.event === "error") status.textContent = event.message;
+          if (event.event === "done") saved = true;
+        }
+      }
+      if (saved && version === navigationVersion && cid === conversationId) {
+        await loadConversation(conversationId, $("#chatTitle").textContent, version);
+      } else if (status.textContent === "Generating an alternative reply…") {
+        status.textContent = "No alternative reply was confirmed. Reload the chat to see its saved status.";
+      }
+    } catch (error) { status.textContent = error.message; }
+    finally { regeneratePending = button.disabled = false; }
+  };
+}
+
 async function loadConversation(id, title, version) {
   const running = chatRuns.get(id);
   if (running) {
@@ -960,6 +1055,7 @@ async function loadConversation(id, title, version) {
     }
     if (bot) window.AiMateClarification?.render(bot, turn.usage?.completion);
     if (bot) window.AiMateFinalReview?.render(bot, turn.usage?.final_review);
+    if (bot && !privateChat && !turn.usage?.final_review && turn.usage?.mode !== "final-review") renderRegeneration(bot, turn, id);
     if(bot) window.AiMateMessageFavorites?.update(bot,"assistant",turn.usage?.favorite_roles?.includes("assistant"));
     for (const msg of turn.messages) {
       if (!Array.isArray(msg.content)) continue;
@@ -1000,7 +1096,7 @@ async function loadConversation(id, title, version) {
 async function ask(question) {
   if (window.AiMateImportProgress?.busy()) { $("#activity").textContent="Wait for the attachment import or cancel it."; return; }
   if (busy || (!question.trim() && !pendingAttachments.length)) return;
-  if (chatRuns.size() >= 3) { $("#activity").textContent="Three chats are answering. Wait for one to finish."; return; }
+  if (chatRuns.size() >= (chatLimits.parallel ?? 3)) { $("#activity").textContent="The simultaneous reply limit is reached. Wait for a reply to finish."; return; }
   const pending = initializingChat || restoringChat || openingChat;
   if (pending) {
     if (queuedAsk) return;
@@ -1023,8 +1119,8 @@ async function ask(question) {
   }
   const attachments = [...pendingAttachments];
   const submittedQuestion = question.trim() || "Read the attached files.";
-  if (submittedQuestion.length > 30000) {
-    $("#activity").textContent = "Message and attached files exceed 30,000 characters. Remove a file or shorten the message.";
+  if ([...submittedQuestion].length > (chatLimits.question_chars ?? 30000)) {
+    $("#activity").textContent = `Shorten the message to ${(chatLimits.question_chars ?? 30000).toLocaleString()} characters or fewer.`;
     return;
   }
   busy = true;
@@ -1630,7 +1726,7 @@ async function importTextFiles(files,operation,version) {
   for (const file of files) {
     check();
     window.AiMateImportProgress?.stage(operation,"Reading "+file.name);
-    if (pendingAttachments.length >= 6) { $("#activity").textContent = "Attach up to 6 files per message."; break; }
+    if (pendingAttachments.length >= (chatLimits.attachments ?? 6)) { $("#activity").textContent = `Attach up to ${chatLimits.attachments ?? 6} files per message.`; break; }
     if (/^image\/(png|jpeg|webp|gif)$/.test(file.type) || /\.(png|jpe?g|webp|gif)$/i.test(file.name)) {
       if (file.size > 12 * 1024 * 1024 || pendingAttachments.filter(item=>item.kind === "image").length >= 4) {
         $("#activity").textContent = "Use up to 4 images, under 12 MB each."; continue;
@@ -1664,7 +1760,7 @@ async function importTextFiles(files,operation,version) {
       const result=await api("/api/attachments/document",{method:"POST",signal:operation.signal,body:JSON.stringify({name:file.name,data})});
       check();
       if (result.text.length + pendingAttachments.reduce((n,item)=>n+(item.text?.length || 0),0)>3_000_000) throw new Error("Combined document text exceeds 3,000,000 characters.");
-      if (pendingAttachments.length+1+(result.images?.length || 0)>6 || pendingAttachments.filter(f=>f.kind==="image").length+(result.images?.length || 0)>4) throw new Error("Use up to six attachments, including four images/scanned pages.");
+      if (pendingAttachments.length+1+(result.images?.length || 0)>(chatLimits.attachments ?? 6) || pendingAttachments.filter(f=>f.kind==="image").length+(result.images?.length || 0)>(chatLimits.images ?? 4)) throw new Error(`Use up to ${chatLimits.attachments ?? 6} files, including ${chatLimits.images ?? 4} images or scanned pages.`);
       pendingAttachments.push({...result,images:undefined,id:crypto.randomUUID(),
         officeOriginal:result.office_preview && window.AiMateOfficePreviews ? file : undefined});
       for (const image of result.images || []) pendingAttachments.push({id:crypto.randomUUID(),...image,size:Math.ceil(image.data.length*.75),kind:"image",preview:"data:image/jpeg;base64,"+image.data});

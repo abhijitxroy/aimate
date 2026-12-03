@@ -147,17 +147,19 @@ class Store:
             config["_public_showcase"] = True
         return config
 
-    def save_config(self, config):
+    def save_config(self, config, *, rotate_version=True):
         policy = getattr(self, "public_policy", None)
         if policy:
             policy.validate(config)
-        config["_version"] = secrets.token_hex(16)
+        if rotate_version or "_version" not in config:
+            config["_version"] = secrets.token_hex(16)
         encrypted = self.cipher.encrypt(json.dumps(config).encode()).decode()
         self.execute("INSERT OR REPLACE INTO settings VALUES (1, ?)", (encrypted,))
 
     def public_config(self):
         config = self.config()
         config.pop("_local_evidence_roots", None)
+        config.pop("_chat_limits", None)
         for section in config.values():
             if isinstance(section, dict):
                 for key in list(section):
@@ -263,8 +265,13 @@ class Store:
         if not self.rows("SELECT id FROM conversations WHERE id=?", (cid,)):
             raise ValueError("Conversation not found")
 
-    def history(self, cid):
-        rows = self.rows("SELECT id,messages FROM turns WHERE conversation=? ORDER BY id DESC LIMIT 10", (cid,))
+    def history(self, cid, *, before=None):
+        from app.chat_limits import effective
+        limit = effective(self.config())["history_turns"]
+        if before is None:
+            rows = self.rows("SELECT id,messages FROM turns WHERE conversation=? ORDER BY id DESC LIMIT ?", (cid, limit))
+        else:
+            rows = self.rows("SELECT id,messages FROM turns WHERE conversation=? AND id<? ORDER BY id DESC LIMIT ?", (cid, before, limit))
         # Keep complete tool/result groups together when limiting context.
         messages, size = [], 0
         for row in rows:

@@ -32,7 +32,9 @@ class PrivateChat:
     def history(self, cid):
         self.check()
         messages, size = [], 0
-        for turn in reversed(self.turns[-10:]):
+        from app.chat_limits import effective
+        limit = effective(self.config())["history_turns"]
+        for turn in reversed(self.turns[-limit:] if limit else []):
             chunk = copy.deepcopy(turn["messages"])
             length = len(json.dumps(chunk))
             if messages and size + length > 60000:

@@ -25,6 +25,7 @@ from app.knowledge_index import TOOLS as KNOWLEDGE_TOOLS, Index as KnowledgeInde
 from app.investigation_completion import reason as completion_reason, checkpoint as completion_checkpoint
 from app.answer_synthesis import SYSTEM as SYNTHESIS_SYSTEM, packet as synthesis_packet, enabled as synthesis_enabled, recovered as synthesis_recovered
 from app.clarification import TOOL as CLARIFICATION_TOOL, POLICY as CLARIFICATION_POLICY, enabled as clarification_enabled, request as clarification_request, text as clarification_text
+from app.chat_limits import cap_output
 from app.output_continuation import retries as output_retries_allowed, budget as output_budget, INSTRUCTION as OUTPUT_CONTINUE, output_limited, persisted as persist_output_messages
 
 SYSTEM = """You are AiMate, a project assistant for GitHub, Jira and Jenkins, created by Abhijit Roy.
@@ -236,18 +237,19 @@ def ai_client(config):
         return Connection(config)
     import anthropic
     ai = config.get("ai", {})
+    max_retries = 0 if "_regeneration" in config else 1
     if not ai.get("model"):
         raise ValueError("Set your AI model ID in Settings")
     if ai.get("provider", "anthropic") == "bedrock":
         if not ai.get("region"):
             raise ValueError("Set your AWS region")
-        kwargs = {"aws_region": ai["region"], "timeout": 90, "max_retries": 1}
+        kwargs = {"aws_region": ai["region"], "timeout": 90, "max_retries": max_retries}
         if ai.get("bedrock_endpoint", "runtime") == "mantle":
             if not ai.get("api_key"):
                 raise ValueError("Add your Bedrock bearer key for Mantle")
             return anthropic.AsyncAnthropicBedrockMantle(
                 api_key=ai["api_key"], aws_region=ai["region"],
-                timeout=90, max_retries=1)
+                timeout=90, max_retries=max_retries)
         if ai.get("bedrock_auth", "bearer") == "bearer":
             if not ai.get("api_key"):
                 raise ValueError("Add your Bedrock API key, or choose AWS credentials")
@@ -262,7 +264,7 @@ def ai_client(config):
         return anthropic.AsyncAnthropicBedrock(**kwargs)
     if not ai.get("api_key"):
         raise ValueError("Add your Anthropic API key in Settings")
-    return anthropic.AsyncAnthropic(api_key=ai["api_key"], timeout=90, max_retries=1)
+    return anthropic.AsyncAnthropic(api_key=ai["api_key"], timeout=90, max_retries=max_retries)
 
 
 def ai_error(exc):
@@ -426,11 +428,11 @@ async def run_turn(store, cid, question, *, client_factory=ai_client, services_f
     from app.answer_preference import prepare as answer_preference
     preference, presentation = answer_preference(store, cid, question)
     system += presentation
-    if clarification_enabled():
+    if clarification_enabled() and "_regeneration" not in config:
         system += CLARIFICATION_POLICY
         available_tools = [*available_tools, CLARIFICATION_TOOL]
     from app.usage_meter import MeteredClient
-    client = MeteredClient(await asyncio.to_thread(client_factory, config), store, config, "Chat / routing")
+    client = MeteredClient(await asyncio.to_thread(client_factory, config), store, config, "Reply regeneration" if "_regeneration" in config else "Chat / routing")
     answer = ""
     usage = {"input_tokens": 0, "output_tokens": 0}
     by_model = {}
@@ -457,7 +459,7 @@ async def run_turn(store, cid, question, *, client_factory=ai_client, services_f
             round_no = attempt - output_retries
             if access_check:
                 access_check()
-            params = {"model": selection["model"], "max_tokens": output_budget(selection["model"], quality.kind, output_retries),
+            params = {"model": selection["model"], "max_tokens": cap_output(config, output_budget(selection["model"], quality.kind, output_retries)),
                       "system": system, "messages": messages, "tools": available_tools}
             if round_no == 8:
                 params["tool_choice"] = {"type": "none"}
@@ -516,12 +518,12 @@ async def run_turn(store, cid, question, *, client_factory=ai_client, services_f
                     yield {"event": "continuation", "attempt": output_retries,
                            "message": "Continuing automatically from saved evidence…"}
                     continue
-                if pause in {"empty_answer", "output_limit"} and synthesis_enabled():
+                if pause in {"empty_answer", "output_limit"} and "_regeneration" not in config and synthesis_enabled():
                     if access_check:
                         access_check()
                     try:
                         final = await client.messages.create(model=selection["model"],
-                            max_tokens=output_budget(selection["model"], quality.kind, output_retries),
+                            max_tokens=cap_output(config, output_budget(selection["model"], quality.kind, output_retries)),
                             system=SYNTHESIS_SYSTEM, messages=[{"role": "user",
                             "content": scrub(synthesis_packet(messages[start:], question), config)}])
                     except Exception:
@@ -699,7 +701,7 @@ async def _run_chatgpt_turn(store, cid, question, connection, services_factory, 
     from app.chatgpt import response_events as provider_events
     from app.usage_meter import responses
     def response_events(connection, payload, **kwargs):
-        return responses(store, config, "Chat / routing", provider_events, connection, payload, **kwargs)
+        return responses(store, config, "Reply regeneration" if "_regeneration" in config else "Chat / routing", provider_events, connection, payload, **kwargs)
     config = store.config()
     config["_role"] = role
     config["_local_access"] = local_access
@@ -741,7 +743,7 @@ async def _run_chatgpt_turn(store, cid, question, connection, services_factory, 
     from app.answer_preference import prepare as answer_preference
     preference, presentation = answer_preference(store, cid, question)
     instructions += presentation
-    if clarification_enabled():
+    if clarification_enabled() and "_regeneration" not in config:
         instructions += CLARIFICATION_POLICY
         tools = [*tools, CLARIFICATION_TOOL]
     namespace = {"type": "namespace", "name": "project", "description": "Scoped engineering project tools",
@@ -786,7 +788,7 @@ async def _run_chatgpt_turn(store, cid, question, connection, services_factory, 
                    "store": False, "stream": True, "tools": [namespace],
                    "include": ["reasoning.encrypted_content"]}
         if config.get("ai", {}).get("provider") == "bedrock-openai":
-            payload["max_output_tokens"] = output_budget(model, quality.kind, output_retries)
+            payload["max_output_tokens"] = cap_output(config, output_budget(model, quality.kind, output_retries))
         if round_no == 8:
             payload["tool_choice"] = "none"
         output, text = None, ""
@@ -853,14 +855,14 @@ async def _run_chatgpt_turn(store, cid, question, connection, services_factory, 
                 yield {"event": "continuation", "attempt": output_retries,
                        "message": "Continuing automatically from saved evidence…"}
                 continue
-            if pause in {"empty_answer", "output_limit"} and synthesis_enabled():
+            if pause in {"empty_answer", "output_limit"} and "_regeneration" not in config and synthesis_enabled():
                 if access_check:
                     access_check()
                 recovery_payload = {"model": model, "instructions": SYNTHESIS_SYSTEM, "store": False,
                     "stream": True, "tool_choice": "none", "input": [{"role": "user",
                     "content": scrub(synthesis_packet(saved, question), config)}]}
                 if config.get("ai", {}).get("provider") == "bedrock-openai":
-                    recovery_payload["max_output_tokens"] = output_budget(model, quality.kind, output_retries)
+                    recovery_payload["max_output_tokens"] = cap_output(config, output_budget(model, quality.kind, output_retries))
                 recovered_text, recovered_result = "", None
                 try:
                     async for recovery_event in response_events(connection, recovery_payload, expected_account=account_id):
