@@ -103,6 +103,8 @@ class Store:
         install_feedback_review(self)
         from app.performance import install as install_performance
         install_performance(self)
+        from app.jenkins_evidence import install as install_jenkins_checkpoints
+        install_jenkins_checkpoints(self)
         from app.memory import readable_text
         from app.context_brief import backfill
         backfill(self)

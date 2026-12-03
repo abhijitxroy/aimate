@@ -1,8 +1,15 @@
 # AiMate — next work on the new laptop
 
+SRCH-02 adds [durable Jenkins log and sampled report checkpoints](docs/investigation-workspace.md#durable-jenkins-evidence).
+Loopback and process-restart tests cover recovery. Live controller and
+physical-device validation remain open.
+
 SEC-01 adds current-authority checks at write confirmation and reviewed
 cleanup. See [access control](docs/access-control.md) for the supported
 single-process boundary and the handling of already-submitted writes.
+
+SEC-03 adds optional [Intel OIDC sign-in](docs/intel-signin.md) for existing
+delegated grants. Live validation needs the approved registration and test identities.
 
 Current recheck on **27 November 2026**: the live To-do list contains
 **105 completed and 50 open** tasks. The original audited app list has 32 completed
