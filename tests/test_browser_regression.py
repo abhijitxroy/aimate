@@ -2414,6 +2414,36 @@ class BrowserRegressionTests(unittest.TestCase):
         self.expect(self.page.locator("#messages .attachment-card")).to_contain_text("large.dat")
         self.expect(self.page.locator("#activity")).to_have_text("Answer complete")
 
+    def test_uploaded_office_previews_navigate_and_survive_reload(self):
+        from office_fixtures import FIXTURES
+
+        self.page.locator("#textAttachment").set_input_files(
+            [str(FIXTURES / name) for name in ("plan.docx", "cells.xlsx", "slides.pptx")])
+        pending = self.page.locator("#attachmentCards")
+        for filename, label, text in (
+            ("plan.docx", "Section 2", "Next section"),
+            ("cells.xlsx", "Details", "Visible sheet detail"),
+            ("slides.pptx", "Slide 3", "Deployment checklist"),
+        ):
+            trigger = pending.get_by_role("button", name=f"Preview {filename}")
+            trigger.click()
+            dialog = self.page.get_by_role("dialog", name=f"Preview {filename}")
+            dialog.get_by_role("combobox").select_option(label=label)
+            self.expect(dialog).to_contain_text(text)
+            self.expect(dialog).not_to_contain_text("PRIVATE")
+            if filename == "plan.docx":
+                with self.page.expect_download() as downloaded:
+                    dialog.get_by_role("button", name="Download original").click()
+                self.assertEqual(downloaded.value.path().read_bytes(), (FIXTURES / filename).read_bytes())
+            self.page.keyboard.press("Escape")
+            self.expect(trigger).to_be_focused()
+        self.page.locator("#question").fill("Describe these files")
+        self.page.locator("#send").click()
+        self.expect(self.page.locator("#activity")).to_have_text("Answer complete")
+        self.page.reload()
+        self.page.locator("#messages").get_by_role("button", name="Preview cells.xlsx").click()
+        self.expect(self.page.get_by_role("dialog", name="Preview cells.xlsx")).to_contain_text("Overview")
+
     def test_attachment_progress_cancellation_errors_and_disabled_module(self):
         self.page.route("**/api/attachments/document",lambda route:None)
         self.page.locator("#textAttachment").set_input_files({

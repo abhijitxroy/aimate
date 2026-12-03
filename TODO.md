@@ -90,6 +90,10 @@ Alternative backend work is additional scope, not a replacement of the existing 
 
 ## Phase 3 — validation, maintainability and observability
 
+DOC-01 includes an isolated Office preview slice for `.docx`, `.xlsx`, and
+`.pptx` uploads. See [usage and limits](docs/office-previews.md). Installed-app
+validation and the separate reporting and publishing work remain open.
+
 - [ ] Add typed Pydantic API request/response models incrementally.
 - [ ] Modularize frontend code; introduce TypeScript incrementally where useful.
 - [ ] Keep the current navy, beige and Alienware themes and compact UI behavior.

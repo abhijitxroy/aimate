@@ -8,7 +8,7 @@ import re
 import stat
 import time
 import zipfile
-from xml.etree import ElementTree as ET
+from app import office_previews
 from app.attachments import decode_file
 from app.attachment_limits import document_bytes
 
@@ -46,17 +46,12 @@ def archive(raw):
 
 
 def xml_text(raw):
-    if len(raw) > 4*1024*1024:
-        raise ValueError("Office XML exceeds the 4 MB expanded-part limit.")
-    if re.search(br"<!DOCTYPE|<!ENTITY", raw, re.I):
-        raise ValueError("Office XML contains unsupported entities.")
-    root = ET.fromstring(raw)
+    root = office_previews.read_xml(raw)
     return "\n".join((node.text or "") for node in root.iter() if node.tag.rsplit("}",1)[-1] in {"t","v"})
 
 
 def sheet_text(raw, shared):
-    xml_text(raw)  # apply the same entity/size validation before parsing
-    root=ET.fromstring(raw)
+    root = office_previews.read_xml(raw)
     rows=[]
     for row in root.iter():
         if row.tag.rsplit("}",1)[-1]!="row": continue
@@ -120,14 +115,15 @@ def _ingest(item):
                 document.close()
             result.update(images=images,notice="Scanned pages are sent as images. Recognition depends on the selected model's vision capability.")
     elif ext in {".zip",".docx",".pptx",".xlsx"}:
+        if ext != ".zip" and raw.startswith(bytes.fromhex("d0cf11e0a1b11ae1")):
+            raise ValueError("This Office document is encrypted or uses a legacy format. Export an unlocked copy.")
         with archive(raw) as source:
             parts = []
             shared=[]
             if ext==".xlsx" and "xl/sharedStrings.xml" in source.namelist():
                 data=source.read("xl/sharedStrings.xml")
-                xml_text(data)
                 shared=["".join(node.text or "" for node in entry.iter() if node.tag.rsplit("}",1)[-1]=="t")
-                        for entry in ET.fromstring(data)]
+                        for entry in office_previews.read_xml(data)]
             for entry in source.infolist():
                 if entry.is_dir(): continue
                 selected = (ext==".zip" or ext==".docx" and entry.filename=="word/document.xml" or
@@ -148,6 +144,11 @@ def _ingest(item):
             result["text"]="\n\n".join(parts)
             result["kind"]="archive" if ext==".zip" else "document"
             result["notice"]="ZIP entries are validated and read in memory; no file is extracted to disk." if ext==".zip" else "Document text only; formulas, macros, drawings and layout are not executed or reproduced."
+            if (format := office_previews.kind(name)) and office_previews.enabled():
+                try:
+                    result["office_preview"] = office_previews.build(source, format)
+                except Exception:
+                    result["notice"] = "Office preview unavailable. Extracted text is available."
     else:
         try:
             result["text"]=raw.decode("utf-8-sig")

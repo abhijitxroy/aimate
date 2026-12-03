@@ -440,6 +440,7 @@ async function refreshState() {
   window.AiMateLocalAI?.setControls(state.local_control===true);
   $("#openFavorites").hidden=window.AiMateFeatures?.messageFavorites===false;
   if(state.feedback_review===false) {window.AiMateFeatures={...window.AiMateFeatures,feedbackReview:false};}
+  window.AiMateFeatures={...window.AiMateFeatures,officePreviews:state.office_previews!==false};
   $("#openMyFeedback").hidden=window.AiMateFeatures?.feedbackReview===false;
   $("#attachText").dataset.documentBytes = state.attachment_limits?.document_bytes || 4*1024*1024;
   $("#attachText").title = `Attach a file · documents up to ${Number($("#attachText").dataset.documentBytes)/(1024*1024)} MB`;
@@ -1062,7 +1063,7 @@ async function ask(question) {
         ...( $("#modelMode").selectedOptions[0]?.dataset.manualModel ? {manual_model:$("#modelMode").selectedOptions[0].dataset.manualModel} : {}),
         template_mode:$("#analysisStyle").value,
         local_ai:run.local,local_model:run.localModel,request_id:run.requestId,
-        attachments:attachments.filter(file=>file.kind !== "image").map(({name,size})=>({name,size})),
+        attachments:attachments.filter(file=>file.kind !== "image").map(({name,size,office_preview})=>({name,size,office_preview})),
         documents:attachments.filter(file=>file.kind !== "image").map(file=>({name:file.name,size:file.size,text:file.text,kind:file.kind || "text",notice:file.notice || ""})),
         images:attachments.filter(file=>file.kind === "image").map(({name,data})=>({name,data})),
         display_question:question.trim() || "Read the attached files."}),
@@ -1664,7 +1665,8 @@ async function importTextFiles(files,operation,version) {
       check();
       if (result.text.length + pendingAttachments.reduce((n,item)=>n+(item.text?.length || 0),0)>3_000_000) throw new Error("Combined document text exceeds 3,000,000 characters.");
       if (pendingAttachments.length+1+(result.images?.length || 0)>6 || pendingAttachments.filter(f=>f.kind==="image").length+(result.images?.length || 0)>4) throw new Error("Use up to six attachments, including four images/scanned pages.");
-      pendingAttachments.push({...result,images:undefined,id:crypto.randomUUID()});
+      pendingAttachments.push({...result,images:undefined,id:crypto.randomUUID(),
+        officeOriginal:result.office_preview && window.AiMateOfficePreviews ? file : undefined});
       for (const image of result.images || []) pendingAttachments.push({id:crypto.randomUUID(),...image,size:Math.ceil(image.data.length*.75),kind:"image",preview:"data:image/jpeg;base64,"+image.data});
       renderPendingAttachments();
       $("#activity").textContent=result.notice || "File attached.";
@@ -1696,6 +1698,8 @@ function renderAttachmentCards(container, files, removable = true) {
     info.append(name, element("small", "", `${file.size < 1024 ? file.size + " B" : (file.size / 1024).toFixed(1) + " KB"} · ${file.kind || "text"}`));
     card.title=file.notice || file.name;
     card.append(icon, info);
+    const preview = window.AiMateOfficePreviews?.button(file);
+    if (preview) card.append(preview);
     if (removable) {
       const remove = element("button", "attachment-remove", "×"); remove.type = "button";
       remove.setAttribute("aria-label", `Remove ${file.name}`);
