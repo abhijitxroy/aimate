@@ -62,8 +62,11 @@ def services(config, requests, state):
                                            "base": {"sha": BASE}, "changed_files": 1})
         if "/compare/" in request.url.path:
             return httpx.Response(200, json={"merge_base_commit": {"sha": BASE}})
-        return httpx.Response(200, json={"type": "file", "encoding": "base64", "sha": "c" * 40,
-                                        "content": base64.b64encode(SOURCE.encode()).decode()})
+        from app.final_review_sources import blob_sha
+        raw = SOURCE.encode()
+        return httpx.Response(200, json={"type": "file", "encoding": "base64",
+                                        "sha": state.get("blob", blob_sha(raw)),
+                                        "content": base64.b64encode(raw).decode()})
     return Services(config, httpx.MockTransport(remote))
 
 

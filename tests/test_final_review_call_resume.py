@@ -1,20 +1,23 @@
 """Exercise recovery through the production review generator and encrypted store."""
 import asyncio
 from collections import Counter
+import json
 import os
 from pathlib import Path
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from unittest.mock import patch
 
+from app.chatgpt import ChatGPT, PERMISSION
 from app.final_review import run
 from app.final_review_checkpoints import ReviewCheckpoint
 from app.final_review_panel import capture, fingerprint, profiles, put_profile, save_preference
 from app.store import Store
 from test_app import fixture_config
-from test_final_review import Model, panel, services
+from test_final_review import Model, panel, report, services
 
 
 class FinalReviewCallResumeTests(unittest.IsolatedAsyncioTestCase):
@@ -36,17 +39,95 @@ class FinalReviewCallResumeTests(unittest.IsolatedAsyncioTestCase):
         self.store.db.close()
         self.store = Store(self.directory)
 
-    def review(self, factory=None):
+    def review(self, factory=None, *, chatgpt=None, source=None):
         return run(self.store, self.cid, self.question,
                    client_factory=factory or (lambda config: Model(config, self.calls)),
-                   services_factory=lambda config: services(config, [], {}),
-                   chatgpt=None, access_check=lambda: None)
+                   services_factory=lambda config: services(config, [], source or {}),
+                   chatgpt=chatgpt, access_check=lambda: None)
 
-    async def finish(self, factory=None):
-        return [event async for event in self.review(factory)]
+    async def finish(self, factory=None, **options):
+        return [event async for event in self.review(factory, **options)]
 
     def counts(self):
         return Counter(args["model"] for _, args in self.calls)
+
+    async def test_cached_chatgpt_reviewer_and_lead_require_current_oauth_binding(self):
+        class LocalChatGPT(ChatGPT):
+            model_calls = 0
+
+            async def response_events(self, payload, expected_account):
+                await self.access_token(expected_account)
+                self.model_calls += 1
+                yield {"type": "response.completed", "response": {"status": "completed", "output": [
+                    {"type": "message", "content": [{"type": "output_text", "text": json.dumps(report())}]}]}}
+
+        selected = list(profiles(self.store))
+        profile = profiles(self.store)[selected[-1]]
+        profile["ai"] = {"provider": "chatgpt", "model": "fixture-chatgpt", "account": "first"}
+        profile["verified"] = fingerprint(profile["ai"])
+        put_profile(self.store, selected[-1], profile)
+        connection = LocalChatGPT(self.store)
+        account = {"access_token": "fixture-oauth", "scopes": [PERMISSION], "expires_at": time.time() + 3600}
+        for change in ("none", "disconnect", "switch", "remove permission"):
+            with self.subTest(change=change):
+                self.cid = self.store.new_conversation()
+                self.calls.clear()
+                connection.model_calls = 0
+                record = {"active": "first", "accounts": {"first": dict(account), "second": dict(account)}}
+                connection.save(record)
+                with patch.object(self.store, "save_turn", side_effect=RuntimeError("Interrupted transaction")):
+                    with self.assertRaisesRegex(RuntimeError, "Interrupted transaction"):
+                        await self.finish(chatgpt=connection)
+                self.assertEqual(connection.model_calls, 2)
+                if change == "disconnect":
+                    await connection.disconnect()
+                elif change == "switch":
+                    record["active"] = "second"
+                    connection.save(record)
+                elif change == "remove permission":
+                    record["accounts"]["first"]["scopes"] = []
+                    connection.save(record)
+                result = (await self.finish(chatgpt=connection))[-1]
+                self.assertEqual(connection.model_calls, 2)
+                self.assertEqual(result["completion"]["complete"], change == "none")
+                self.assertEqual(result["final_review"]["lead_completed"], change == "none")
+                self.assertEqual(bool(result["final_review"]["reviewers"][-1].get("report")), change == "none")
+
+    async def test_empty_reviewer_and_lead_are_retried_after_interruption(self):
+        for empty_role in ("reviewer", "lead"):
+            with self.subTest(empty_role=empty_role):
+                self.cid = self.store.new_conversation()
+                self.calls.clear()
+
+                class EmptyModel(Model):
+                    async def create(self, **args):
+                        response = await super().create(**args)
+                        lead = "independent_reports" in json.loads(args["messages"][0]["content"])
+                        if (empty_role == "lead" and lead
+                                or empty_role == "reviewer" and not lead and args["model"] == "model-one"):
+                            response.content[0].text = '{"summary":"   ","findings":[],"gaps":[]}'
+                        return response
+
+                with patch.object(self.store, "save_turn", side_effect=RuntimeError("Interrupted transaction")):
+                    with self.assertRaisesRegex(RuntimeError, "Interrupted transaction"):
+                        await self.finish(lambda config: EmptyModel(config, self.calls))
+                self.assertEqual(len(self.store.rows("SELECT call FROM final_review_calls WHERE conversation=?",
+                                                     (self.cid,))), 2)
+                self.reopen()
+                self.calls.clear()
+                result = (await self.finish())[-1]
+                self.assertTrue(result["completion"]["complete"])
+                self.assertEqual(self.counts(), {"model-two": 1} if empty_role == "lead"
+                                 else {"model-one": 1, "model-two": 1})
+
+    async def test_mismatched_blob_blocks_all_model_calls_and_checkpoints(self):
+        for source_resume in ("0", "1"):
+            with self.subTest(source_resume=source_resume), patch.dict(
+                    os.environ, {"AIMATE_FINAL_REVIEW_RESUME_ENABLED": source_resume}):
+                with self.assertRaisesRegex(ValueError, "source bytes do not match"):
+                    await self.finish(source={"blob": "c" * 40})
+                self.assertEqual(self.calls, [])
+                self.assertEqual(self.store.rows("SELECT call FROM final_review_calls"), [])
 
     async def test_committed_reviewers_and_lead_survive_turn_save_failure(self):
         selected = list(profiles(self.store))

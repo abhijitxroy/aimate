@@ -7,7 +7,7 @@ from urllib.parse import quote, urlsplit
 
 from app.review import ReviewReader
 from app.connectors import scrub
-from app.final_review_sources import SourceCheckpoint
+from app.final_review_sources import SourceCheckpoint, blob_sha
 
 MAX_CHARACTERS = 180_000
 
@@ -66,6 +66,8 @@ async def collect(services, repo, pull, config, check, *, store=None, cid=None):
             args.update(start_line=result["data"]["next_line"],
                         start_column=result["data"]["next_column"])
         value = reader.files[key]
+        if not saved and blob_sha(value["text"].encode()) != value["blob_sha"]:
+            raise ValueError("GitHub source bytes do not match the pinned blob. No model review was started.")
         base_url = services.section("github")["url"].rstrip("/")
         url = f"{base_url}/repos/{repo_name}/contents/{quote(path, safe='/')}?ref={commit}"
         source = {"path": path, "commit": commit, "sha256": hashlib.sha256(value["text"].encode()).hexdigest(),
@@ -98,7 +100,7 @@ def validate_report(text, packet):
     value = json.loads(text.strip().removeprefix("```json").removesuffix("```").strip())
     if not isinstance(value, dict) or set(value) != {"summary", "findings", "gaps"}:
         raise ValueError("Reviewer report did not follow the evidence format.")
-    if (not isinstance(value["summary"], str) or len(value["summary"]) > 3000
+    if (not isinstance(value["summary"], str) or not value["summary"].strip() or len(value["summary"]) > 3000
             or not isinstance(value["gaps"], list) or len(value["gaps"]) > 30
             or any(not isinstance(item, str) or len(item) > 2000 for item in value["gaps"])
             or not isinstance(value["findings"], list) or len(value["findings"]) > 30):

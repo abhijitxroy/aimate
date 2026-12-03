@@ -25,6 +25,10 @@ def fingerprint(value):
     return hashlib.sha256(json.dumps(value, sort_keys=True).encode()).hexdigest()
 
 
+def blob_sha(raw):
+    return hashlib.sha1(f"blob {len(raw)}\0".encode() + raw, usedforsecurity=False).hexdigest()
+
+
 class SourceCheckpoint:
     @classmethod
     def for_review(cls, store, cid, reader, check):
@@ -67,7 +71,7 @@ class SourceCheckpoint:
             raw = text.encode("utf-8")
             if (type(through) is not int or not 0 <= through <= len(text) or len(raw) > 1_400_000
                     or b"\0" in raw or hashlib.sha256(raw).hexdigest() != checksum
-                    or hashlib.sha1(f"blob {len(raw)}\0".encode() + raw, usedforsecurity=False).hexdigest() != sha):
+                    or blob_sha(raw) != sha):
                 return None
         except (InvalidToken, AttributeError, TypeError, ValueError):
             return None
@@ -96,7 +100,7 @@ class SourceCheckpoint:
         if scrub(value["text"], self.services.config) != value["text"]:
             return
         raw = value["text"].encode()
-        blob = hashlib.sha1(f"blob {len(raw)}\0".encode() + raw, usedforsecurity=False).hexdigest()
+        blob = blob_sha(raw)
         if blob != value["blob_sha"]:
             # The normal reader may still deliver this response, but it cannot
             # establish a verified immutable checkpoint.

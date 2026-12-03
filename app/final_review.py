@@ -141,9 +141,21 @@ async def run(store, cid, question, *, client_factory, services_factory, chatgpt
                 text = checkpoint.load(key)
                 if text is not None:
                     try:
-                        return unique(validate_report(text, packet))
+                        cached = unique(validate_report(text, packet))
                     except ValueError:
                         pass
+                    else:
+                        ai = profile["ai"]
+                        if ai["provider"] == "chatgpt":
+                            try:
+                                if not chatgpt or not ai.get("account"):
+                                    raise ValueError("Missing connected account")
+                                await chatgpt.access_token(ai["account"])
+                            except Exception:
+                                raise ValueError("Saved ChatGPT account or plan access is unavailable.") from None
+                            check()
+                            checkpoint.check_revision()
+                        return cached
             if checkpoint:
                 checkpoint.check_revision()
             text, tokens = await call(store, profile, prompt, system, client_factory, chatgpt,

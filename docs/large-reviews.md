@@ -35,6 +35,8 @@ reused repository revision, and resumes at the first unread character.
 An unchanged source can be reused only when it remains in the fresh
 manifest at the same repository, path, and commit. Expired, corrupt, or
 unverifiable entries fall back to the ordinary scoped fetch.
+If the fetched contents disagree with the Git blob ID, Final Review stops
+before starting model calls.
 
 Recovery can be disabled with `AIMATE_FINAL_REVIEW_RESUME_ENABLED=0`.
 Private chats skip these checkpoints. Editing or permanently deleting the
@@ -52,7 +54,8 @@ An unfinished Final Review saves each bounded, validated response before
 continuing. A retry on the same chat, PR, and request restores responses only
 when the current evidence, provider profile, prompt, and call role match.
 A changed independent report also changes the lead's input. Invalid responses
-are retried. A complete saved review removes its model checkpoints in the
+or blank summaries are retried. A ChatGPT response can be reused only while
+its saved account is active and still has plan access. A complete saved review removes its model checkpoints in the
 same transaction. A local process lock prevents concurrent recovery in the
 same chat. Lock files are excluded from portable backups.
 
