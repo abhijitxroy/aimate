@@ -1,6 +1,7 @@
 """Account for model requests, including interrupted calls, without storing prompts."""
 import time
 import secrets
+from types import SimpleNamespace
 from app.usage import record, enforce_budget
 from app.usage_fields import raw
 
@@ -22,13 +23,22 @@ class Call:
         incoming = response.get("usage") if isinstance(response, dict) else getattr(response, "usage", None)
         incoming = raw(incoming)
         model = response.get("model") if isinstance(response, dict) else getattr(response, "model", None)
-        self.reported = record(self.store, self.config, model or self.model, incoming, self.origin)
-        status = "reported" if self.reported else "usage unavailable"
-        self.store.execute("UPDATE usage_calls SET status=?, model=? WHERE id=?", (status, model or self.model, self.ident))
+        model = model or self.model
+        with self.store.lock, self.store.db as db:
+            db.execute("BEGIN IMMEDIATE")
+            reservation = db.execute("SELECT status FROM usage_calls WHERE id=?", (self.ident,)).fetchone()
+            if reservation is None:
+                raise RuntimeError("Usage reservation is unavailable.")
+            reported = reservation[0] == "reported"
+            if not reported:
+                reported = record(SimpleNamespace(execute=db.execute), self.config, model, incoming, self.origin)
+                status = "reported" if reported else "usage unavailable"
+                db.execute("UPDATE usage_calls SET status=?, model=? WHERE id=?", (status, model, self.ident))
+        self.reported = reported
 
     def __exit__(self, kind, value, traceback):
         if kind and not self.reported:
-            self.store.execute("UPDATE usage_calls SET status='failed / usage unavailable' WHERE id=?", (self.ident,))
+            self.store.execute("UPDATE usage_calls SET status='failed / usage unavailable' WHERE id=? AND status!='reported'", (self.ident,))
 
 
 class MeteredClient:

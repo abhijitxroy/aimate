@@ -22,6 +22,11 @@ limit, use the provider's own controls. Requests
 already running, unknown usage and other applications can exceed this budget.
 It is a local request guard, not an AWS spending cap.
 
+Usage completion writes the ledger entry and reservation status in one
+transaction. Dashboard and monthly stop-budget calculations read a consistent
+snapshot. A call still in progress at that snapshot has unknown cost. Once its
+priced usage is recorded, the next budget check includes it.
+
 The bill comparison accepts a month, exact model and billed USD amount from
 your provider invoice; repeated entries replace that model/month amount.
 Differences can include other clients, taxes, rates or missing usage.

@@ -1,5 +1,6 @@
 """Local reported token ledger; prices are operator supplied, never invented invoices."""
 import datetime as dt
+from contextlib import contextmanager
 import json
 import math
 import secrets
@@ -60,7 +61,21 @@ def reconcile(store, body):
     return {"saved": key}
 
 
+@contextmanager
+def snapshot(store):
+    # SQLite starts a read snapshot on the first SELECT in this transaction.
+    # Keep every accounting read on this connection until the report is built.
+    with store.lock, store.db:
+        store.db.execute("BEGIN")
+        yield
+
+
 def monthly(store, month=None):
+    with snapshot(store):
+        return _monthly_snapshot(store, month)
+
+
+def _monthly_snapshot(store, month=None):
     month = month or dt.datetime.now(dt.timezone.utc).strftime("%Y-%m")
     first = dt.datetime.strptime(month, "%Y-%m").replace(tzinfo=dt.timezone.utc)
     start = first.timestamp()
@@ -154,6 +169,11 @@ def bucket():
 
 
 def report(store, days=30, offset=0):
+    with snapshot(store):
+        return _report_snapshot(store, days, offset)
+
+
+def _report_snapshot(store, days, offset):
     if isinstance(days, bool) or not isinstance(days, int) or not 1 <= days <= 366:
         raise ValueError("Choose 1–366 days.")
     if not -840 <= offset <= 840:
@@ -190,9 +210,9 @@ def report(store, days=30, offset=0):
     return {"days": days, "timezone_offset": offset, "totals": total,
             "daily": [{"date": key, **value} for key, value in sorted(daily.items())],
             "models": sorted(models.values(), key=lambda row: row["input_tokens"] + row["output_tokens"], reverse=True),
-            "rates": list(rates.values()), "monthly": monthly(store),
+            "rates": list(rates.values()), "monthly": _monthly_snapshot(store),
             "bill_comparisons": [item for row in store.rows("SELECT DISTINCT month FROM usage_invoices ORDER BY month DESC LIMIT 24")
-                                 for item in monthly(store,row["month"])["invoices"]],
+                                 for item in _monthly_snapshot(store,row["month"])["invoices"]],
             "calls": calls,
             "coverage": "Chat, routing and billable connection tests are tracked. Interrupted/failed calls without provider usage appear separately; their tokens and cost are unknown. Estimates use your current rates. Monthly budgets use UTC and check before each request; they cannot cap a request already in progress or unknown/unpriced spend. Invoice amounts are manually entered for comparison, not fetched from AWS. ChatGPT plan limits and organization spend remain with your provider."}
 

@@ -1,9 +1,11 @@
 import asyncio
+from contextlib import closing
 import tempfile
 import datetime as dt
 import json
 import unittest
 from types import SimpleNamespace
+from unittest.mock import patch
 from app.store import Store
 from app.usage import report, save_rate, save_budget, monthly, reconcile
 from app.usage_meter import MeteredClient, Call, responses
@@ -56,6 +58,47 @@ class MeterTests(unittest.TestCase):
         for body in ({"monthly_usd":float("nan"),"mode":"stop"},{"monthly_usd":1,"mode":"other"}):
             with self.assertRaises(ValueError): save_budget(self.store,body)
         with self.assertRaises(ValueError): reconcile(self.store,{"month":"2026-13","model":"x","amount":1})
+
+    def test_dashboard_and_stop_budget_use_one_snapshot_during_completion(self):
+        other = Store(self.temp.name)
+        save_budget(self.store, {"monthly_usd": 1, "mode": "stop"})
+        with closing(other.db), Call(other, self.cfg, "fixture", "Chat") as call:
+            read = self.store.rows
+
+            def complete_after_events_are_read(sql, args=()):
+                rows = read(sql, args)
+                if "FROM usage_events" in sql and not call.reported:
+                    call.complete({"usage": {"input_tokens": 1_000_000, "output_tokens": 0}})
+                return rows
+
+            with patch.object(self.store, "rows", side_effect=complete_after_events_are_read):
+                during = report(self.store)
+            self.assertTrue(call.reported)
+            self.assertEqual(during["totals"]["missing_usage_calls"], 1)
+            self.assertIsNone(during["totals"]["estimated_usd"])
+            self.assertEqual(during["monthly"]["budget_status"], "coverage_unknown")
+            self.assertIsNone(during["monthly"]["estimated_usd"])
+            self.assertEqual(monthly(self.store)["estimated_usd"], 2)
+            with self.assertRaisesRegex(ValueError, "budget reached"):
+                with Call(self.store, self.cfg, "fixture", "Chat"):
+                    self.fail("A new call must be blocked after known spend exceeds the budget")
+
+    def test_failed_reservation_update_rolls_back_ledger_and_can_retry(self):
+        with Call(self.store, self.cfg, "fixture", "Chat") as call:
+            self.store.execute("CREATE TEMP TRIGGER fail_completion BEFORE UPDATE ON usage_calls "
+                               "BEGIN SELECT RAISE(ABORT, 'fixture write failure'); END")
+            response = {"usage": {"input_tokens": 1_000_000, "output_tokens": 0}}
+            from app.database import driver
+            with self.assertRaisesRegex(driver.IntegrityError, "fixture write failure"):
+                call.complete(response)
+            self.assertFalse(call.reported)
+            self.assertEqual(self.store.rows("SELECT id FROM usage_events"), [])
+            self.assertEqual(self.store.rows("SELECT status FROM usage_calls")[0]["status"], "incomplete")
+            self.store.execute("DROP TRIGGER fail_completion")
+            call.complete(response)
+            call.complete(response)
+            self.assertEqual(monthly(self.store)["estimated_usd"], 2)
+            self.assertEqual(self.store.rows("SELECT status FROM usage_calls")[0]["status"], "reported")
 
     def test_chatgpt_missing_usage_and_failure_are_visible(self):
         async def source(*args, **kwargs):
