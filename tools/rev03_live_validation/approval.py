@@ -26,6 +26,17 @@ SLOTS = {
 }
 ROUTES = {"A": "bedrock", "B": "gemini", "C": "chatgpt", "G": "bedrock-openai"}
 COUNTERS = ("input_tokens", "output_tokens", "cache_read_input_tokens", "cache_creation_input_tokens")
+PREDECESSORS = {
+    "P:B": ("P:A",), "P:C": ("P:A", "P:B"),
+    "S:lead": ("S:review:A", "S:review:C"),
+    "L:lead:1": ("L:review:1:A", "L:review:1:B"),
+    "L:review:2:A": ("L:lead:1",), "L:review:2:B": ("L:lead:1",),
+    "L:lead:2": ("L:review:2:A", "L:review:2:B"),
+    "L:synthesis": ("L:lead:1", "L:lead:2"),
+}
+MILESTONE_STAGES = {
+    "S:complete": ("S:", 3), "L:paused": ("L:", 6), "L:complete": ("L:", 7),
+}
 
 
 def require(condition, message):
@@ -48,6 +59,27 @@ def now_utc():
 
 def utc(value):
     return datetime.strptime(value, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
+
+
+def monthly_receipt(measured, now):
+    require(isinstance(measured, dict), "Monthly usage data is unavailable.")
+    month = now.astimezone(timezone.utc).strftime("%Y-%m")
+    require(measured.get("month") == month, "Monthly usage does not match the current UTC month.")
+    budget = measured.get("budget")
+    require(isinstance(budget, dict) and budget.get("mode") == "stop", "Stop mode is required.")
+    threshold, subtotal = budget.get("monthly_usd"), measured.get("estimated_usd")
+    require(type(threshold) in (int, float) and 0 < threshold < float("inf"),
+            "A positive finite stop threshold is required.")
+    require(type(subtotal) in (int, float) and 0 < subtotal < float("inf"),
+            "A positive finite monthly subtotal is required.")
+    require(measured.get("cost_coverage") == "complete"
+            and count(measured.get("unpriced_requests"), 0, 0)
+            and count(measured.get("missing_usage_calls"), 0, 0),
+            "Monthly usage coverage is incomplete.")
+    require(threshold <= subtotal and measured.get("budget_status") == "reached",
+            "The verified monthly subtotal has not reached the stop threshold.")
+    return {"month": month, "budget": {"mode": "stop", "monthly_usd": threshold}, "estimated_usd": subtotal,
+            "budget_status": "reached", "cost_coverage": "complete", "unpriced_requests": 0, "missing_usage_calls": 0}
 
 
 def text(value):
@@ -320,15 +352,9 @@ class Ledger:
                 require(sum(k != "G" for k in attempts) < 13, "The 13-attempt allowance is exhausted.")
                 require(sum(k[0] == scenario for k in attempts) < self.data["pilot"]["scenario_attempts"][scenario],
                         "Scenario allowance is exhausted.")
-                prior = {
-                    "P:A": set(), "P:B": {"P:A"}, "P:C": {"P:A", "P:B"},
-                    "S:lead": {"S:review:A", "S:review:C"},
-                    "L:lead:1": {"L:review:1:A", "L:review:1:B"},
-                    "L:lead:2": {"L:review:2:A", "L:review:2:B"},
-                    "L:synthesis": {k for k in SLOTS if k.startswith("L:") and k != slot},
-                }.get(slot, set())
-                require(all(attempts.get(k, {}).get("status") == "returned" for k in prior),
-                        "A preceding stage is missing or did not return successfully.")
+                expected = "returned" if scenario == "P" else "validated"
+                require(all(attempts.get(k, {}).get("status") == expected for k in PREDECESSORS.get(slot, ())),
+                        "A preceding stage lacks a successful check or a validated checkpoint.")
                 self.require_milestones(state, {"P": "P", "S": "S", "L": "L-resume" if slot == "L:synthesis"
                                               else "L-pause"}[scenario])
             limit = self.data["diagnostic"] if diagnostic else self.data["pilot"]
@@ -364,18 +390,44 @@ class Ledger:
                 state["stopped"] = True
             self._save(db, key, state)
 
+    def confirm_checkpoint(self, slot):
+        require(slot in SLOTS and slot.startswith(("S:", "L:")), "This slot cannot record a review checkpoint.")
+        with self.transaction() as (db, key, state):
+            entry = state["attempts"].get(slot, {})
+            require(entry.get("status") == "returned", "A returned inference receipt is required for a checkpoint.")
+            entry["status"] = "validated"
+            self._save(db, key, state)
+
+    def record_monthly_budget(self, measured):
+        failure = None
+        with self.transaction() as (db, key, state):
+            self.require_milestones(state, "M")
+            try:
+                receipt = monthly_receipt(measured, self.clock())
+            except Blocked as exc:
+                failure, receipt = exc, None
+            state["monthly_budget_receipt"] = receipt
+            self._save(db, key, state)
+        if failure:
+            raise failure
+        return receipt
+
     def inspect(self):
         with self.transaction() as (_, _, state):
             return state
 
-    @staticmethod
-    def require_milestones(state, action):
+    def require_milestones(self, state, action):
         required = {
             "P": {"E:S", "E:L"}, "S": {"E:S", "E:L"},
-            "M": {"S:complete"}, "L-pause": {"M:observed"}, "L-resume": {"M:observed", "L:paused"},
+            "M": {"S:complete"}, "L-pause": {"S:complete"}, "L-resume": {"S:complete", "L:paused"},
         }.get(action, set())
         require(not state["stopped"] and required <= set(state["milestones"]),
                 "A prerequisite or exposure check has blocked this operation.")
+        if action in {"L-pause", "L-resume"}:
+            try:
+                monthly_receipt(state.get("monthly_budget_receipt"), self.clock())
+            except Blocked as exc:
+                raise Blocked("A verified current-month M receipt is required for the large review.") from exc
         if action == "S":
             require(all(state["attempts"].get(k, {}).get("status") == "returned" for k in ("P:A", "P:B", "P:C")),
                     "The three exact profile checks must succeed before the small review.")
@@ -389,12 +441,12 @@ class Ledger:
         require(action != "L-pause" or "L:paused" not in state["milestones"], "Resume the already paused large review.")
 
     def mark(self, milestone):
+        require(milestone in {"E:S", "E:L"} or milestone in MILESTONE_STAGES, "Unrecognized pilot milestone.")
         with self.transaction() as (db, key, state):
-            counts = {"S:complete": ("S:", 3), "L:paused": ("L:", 6), "L:complete": ("L:", 7)}
-            if milestone in counts:
-                prefix, amount = counts[milestone]
+            if milestone in MILESTONE_STAGES:
+                prefix, amount = MILESTONE_STAGES[milestone]
                 stages = [e for k, e in state["attempts"].items() if k.startswith(prefix)]
-                require(len(stages) == amount and all(e["status"] == "returned" for e in stages),
+                require(len(stages) == amount and all(e["status"] == "validated" for e in stages),
                         "The observed stage receipts differ from the approved sequence.")
             if milestone not in state["milestones"]:
                 state["milestones"].append(milestone)

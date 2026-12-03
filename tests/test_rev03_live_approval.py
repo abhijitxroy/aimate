@@ -2,7 +2,7 @@
 import asyncio
 import base64
 from concurrent.futures import ThreadPoolExecutor
-from contextlib import closing, redirect_stderr
+from contextlib import closing, redirect_stderr, redirect_stdout
 from copy import deepcopy
 from datetime import datetime, timezone
 from hashlib import sha256
@@ -27,6 +27,11 @@ from tools.rev03_live_validation import approval, lab
 CLOCK = datetime(2026, 12, 3, tzinfo=timezone.utc)
 SHEET = b"# Fixture\n\nExecution: APPROVED\nApproval revision: 1\n"
 HEAD, BASE, TARGET = "a" * 40, "b" * 40, "c" * 40
+
+
+def complete_month():
+    return {"month": "2026-12", "budget": {"mode": "stop", "monthly_usd": 1}, "budget_status": "reached",
+            "estimated_usd": 1.25, "cost_coverage": "complete", "unpriced_requests": 0, "missing_usage_calls": 0}
 
 
 def route(name):
@@ -175,6 +180,14 @@ class LedgerTests(SignedFixture, unittest.TestCase):
     def complete(self, slot):
         self.ledger.reserve(slot)
         self.ledger.finish(slot, {"input_tokens": 4, "output_tokens": 2}, "returned")
+        if slot.startswith(("S:", "L:")):
+            self.ledger.confirm_checkpoint(slot)
+
+    def complete_small(self):
+        for slot in approval.SLOTS:
+            if slot.startswith(("P:", "S:")):
+                self.complete(slot)
+        self.ledger.mark("S:complete")
 
     def test_full_pilot_and_resume(self):
         for slot in approval.SLOTS:
@@ -182,7 +195,7 @@ class LedgerTests(SignedFixture, unittest.TestCase):
                 self.ledger.admit("S", None)
             if slot == "L:review:1:A":
                 self.ledger.mark("S:complete")
-                self.ledger.mark("M:observed")
+                self.ledger.record_monthly_budget(complete_month())
             if slot == "L:synthesis":
                 self.ledger.mark("L:paused")
                 self.ledger = approval.Ledger(self.root, lambda: CLOCK)
@@ -193,6 +206,104 @@ class LedgerTests(SignedFixture, unittest.TestCase):
         for slot in ("L:synthesis", "S:other", "G"):
             with self.assertRaises(approval.Blocked):
                 self.ledger.reserve(slot)
+
+    def test_monthly_gate_rejects_incomplete_or_invalid_data_and_revokes_older_receipt(self):
+        self.complete_small()
+        valid = complete_month()
+        self.assertEqual(self.ledger.record_monthly_budget(valid), valid)
+        self.ledger.admit("L-pause", None)
+        bad = {
+            "disabled": {**valid, "budget_status": "disabled"},
+            "warn": {**valid, "budget": {"mode": "warn", "monthly_usd": 1}},
+            "no budget": {k: v for k, v in valid.items() if k != "budget"},
+            "threshold missing": {**valid, "budget": {"mode": "stop"}},
+            "threshold zero": {**valid, "budget": {"mode": "stop", "monthly_usd": 0}},
+            "threshold infinity": {**valid, "budget": {"mode": "stop", "monthly_usd": float("inf")}},
+            "threshold higher": {**valid, "budget": {"mode": "stop", "monthly_usd": 2}},
+            "subtotal missing": {k: v for k, v in valid.items() if k != "estimated_usd"},
+            "subtotal zero": {**valid, "estimated_usd": 0},
+            "subtotal nan": {**valid, "estimated_usd": float("nan")},
+            "coverage": {**valid, "cost_coverage": "partial"},
+            "unpriced": {**valid, "unpriced_requests": 1},
+            "missing calls": {**valid, "missing_usage_calls": 1},
+            "missing counter": {k: v for k, v in valid.items() if k != "missing_usage_calls"},
+            "wrong month": {**valid, "month": "2026-11"},
+        }
+        for name, measured in bad.items():
+            with self.subTest(name=name):
+                self.ledger.record_monthly_budget(valid)
+                with self.assertRaises(approval.Blocked):
+                    self.ledger.record_monthly_budget(measured)
+                self.assertIsNone(self.ledger.inspect()["monthly_budget_receipt"])
+                for action in ("L-pause", "L-resume"):
+                    with self.assertRaises(approval.Blocked):
+                        self.ledger.admit(action, None)
+                self.assertEqual(len(self.ledger.inspect()["attempts"]), 6)
+        self.ledger.record_monthly_budget(valid)
+        self.ledger.admit("L-pause", None)
+
+    def test_verified_monthly_receipt_survives_separate_process_and_legacy_marker_is_ignored(self):
+        self.complete_small()
+        for marker in ("M:observed", "M:verified", "monthly_budget_receipt"):
+            with self.assertRaisesRegex(approval.Blocked, "Unrecognized"):
+                self.ledger.mark(marker)
+        with self.ledger.transaction() as (db, key, state):
+            state["milestones"].append("M:observed")
+            self.ledger._save(db, key, state)
+        with self.assertRaisesRegex(approval.Blocked, "current-month M receipt"):
+            self.ledger.admit("L-pause", None)
+        self.ledger.record_monthly_budget(complete_month())
+        script = """
+from datetime import datetime, timezone
+from pathlib import Path
+import sys
+from tools.rev03_live_validation.approval import Ledger
+ledger = Ledger(Path(sys.argv[1]), lambda: datetime(2026, 12, 3, tzinfo=timezone.utc))
+ledger.admit('L-pause', None)
+assert ledger.inspect()['monthly_budget_receipt']['estimated_usd'] == 1.25
+assert len(ledger.inspect()['attempts']) == 6
+"""
+        result = subprocess.run([sys.executable, "-c", script, str(self.root)], timeout=20, capture_output=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        for slot in list(approval.SLOTS)[6:-1]:
+            self.complete(slot)
+        self.ledger.mark("L:paused")
+        with self.assertRaises(approval.Blocked):
+            self.ledger.record_monthly_budget({**complete_month(), "cost_coverage": "partial"})
+        with self.assertRaisesRegex(approval.Blocked, "current-month M receipt"):
+            self.ledger.admit("L-resume", None)
+        with self.assertRaisesRegex(approval.Blocked, "current-month M receipt"):
+            self.ledger.reserve("L:synthesis")
+        self.assertEqual(len(self.ledger.inspect()["attempts"]), 12)
+
+    def test_large_order_requires_validated_checkpoints_before_dispatch(self):
+        self.complete_small()
+        self.ledger.record_monthly_budget(complete_month())
+        inferred = []
+
+        def dispatch(slot):
+            self.ledger.reserve(slot)
+            inferred.append(slot)
+            self.ledger.finish(slot, {}, "returned")
+
+        for prior, blocked in (
+            ("L:review:1:A", "L:lead:1"), ("L:review:1:B", "L:lead:1"),
+            ("L:lead:1", "L:review:2:A"), ("L:review:2:A", "L:lead:2"),
+            ("L:review:2:B", "L:lead:2"), ("L:lead:2", "L:synthesis"),
+        ):
+            dispatch(prior)
+            with self.assertRaisesRegex(approval.Blocked, "preceding stage"):
+                dispatch(blocked)
+            self.assertNotIn(blocked, inferred)
+            self.assertNotIn(blocked, self.ledger.inspect()["attempts"])
+            if prior == "L:lead:1":
+                with self.assertRaisesRegex(approval.Blocked, "preceding stage"):
+                    dispatch("L:review:2:B")
+            self.ledger.confirm_checkpoint(prior)
+        self.ledger.mark("L:paused")
+        dispatch("L:synthesis")
+        self.assertEqual(len(inferred), 7)
+        self.assertEqual(len(self.ledger.inspect()["attempts"]), 13)
 
     def test_concurrent_claim_and_second_process_see_the_same_reservation(self):
         gate = Barrier(2)
@@ -258,6 +369,8 @@ raise AssertionError('second process dispatched a reserved slot')
         self.assertEqual(ledger.inspect()["attempts"]["S:review:A"]["status"], "unknown")
         ledger.finish("S:review:A", {}, "returned")
         ledger.finish("S:review:C", {}, "returned")
+        ledger.confirm_checkpoint("S:review:A")
+        ledger.confirm_checkpoint("S:review:C")
         with self.assertRaisesRegex(approval.Blocked, "USD"):
             ledger.reserve("S:lead")
         ledger.reserve("G")
@@ -357,6 +470,7 @@ class CombinedPilotTests(SignedFixture, unittest.IsolatedAsyncioTestCase):
         from app.final_review_panel import save_preference, put_profile
         from app.final_review_sources import blob_sha
         from app.store import Store
+        from app.usage import monthly, save_budget, save_rate
         import httpx
 
         storage = self.root / "workspace"
@@ -386,13 +500,22 @@ class CombinedPilotTests(SignedFixture, unittest.IsolatedAsyncioTestCase):
         versions = {(row["filename"], commit): ("# " + "x" * 84 + "\r\n") * 112 + "marker = 1\r\n"
                     for row in large for commit in (HEAD, BASE)}
         config = sample.store.config()
-        calls, oauth_checks = [], []
+        calls, large_stages, oauth_checks = [], [], []
         cr = {"project_id": "fixture-project", "client_email": "fixture@example.com"}
         report = json.dumps({"summary": "Bounded fixture report.", "findings": [], "gaps": ["Runtime was outside scope."]})
 
         def factory(config):
             async def create(**args):
                 calls.append(args["model"])
+                prompt = args["messages"][0]["content"]
+                if prompt.startswith("{"):
+                    data = json.loads(prompt)
+                    evidence = data.get("evidence", {})
+                    if "batch" in evidence:
+                        self.assertEqual(evidence["batch_count"], 2)
+                        large_stages.append(("lead" if "independent_reports" in data else "review", evidence["batch"]["id"]))
+                    elif "reconciliations" in data:
+                        large_stages.append(("synthesis", None))
                 return SimpleNamespace(model=args["model"], stop_reason="end_turn",
                                        usage={"input_tokens": 4, "output_tokens": 2},
                                        content=[SimpleNamespace(type="text", text="OK" if args["max_tokens"] == 256 else report)])
@@ -476,12 +599,32 @@ class CombinedPilotTests(SignedFixture, unittest.IsolatedAsyncioTestCase):
             sample.head = HEAD
             await guarded.run_review("S", False)
             self.assertEqual(len(calls), 6)
-            ledger.mark("M:observed")
+            # Actual monthly aggregation reports reached on a known subtotal
+            # despite ChatGPT entries and missing price coverage in this workspace.
+            save_rate(sample.store, {"model": "us.anthropic.fixture", "input": 10_000, "output": 10_000,
+                                     "cache_read": 0, "cache_write": 0})
+            save_budget(sample.store, {"monthly_usd": 0.01, "mode": "stop"})
+            for table in ("usage_calls", "usage_events"):
+                sample.store.execute(f"UPDATE {table} SET created=?", (CLOCK.timestamp(),))
+            measured = monthly(sample.store, "2026-12")
+            self.assertEqual((measured["budget_status"], measured["cost_coverage"]), ("reached", "partial"))
+            with patch("app.usage.monthly", return_value=measured), redirect_stdout(io.StringIO()) as output:
+                self.assertFalse(lab.observe_monthly_budget(ledger, sample.store))
+            self.assertEqual(json.loads(output.getvalue())["status"], "NOT VERIFIED")
+            with self.assertRaisesRegex(approval.Blocked, "current-month M receipt"):
+                await guarded.run_review("L", True)
+            self.assertEqual(len(calls), 6)
+            with patch("app.usage.monthly", return_value=complete_month()), redirect_stdout(io.StringIO()) as output:
+                self.assertTrue(lab.observe_monthly_budget(ledger, sample.store))
+            self.assertEqual(json.loads(output.getvalue())["receipt"], complete_month())
+            save_budget(sample.store, {"monthly_usd": 0, "mode": "warn"})
             save_preference(sample.store, {"reviewers": ["fixture-A", "fixture-B"], "lead": "fixture-A"})
             sample.manifest, sample.versions = cases["L"]
             with self.assertRaises(lab.Pause):
                 await guarded.run_review("L", True)
             self.assertEqual(len(calls), 12)
+            self.assertEqual(large_stages, [("review", 1), ("review", 1), ("lead", 1),
+                                            ("review", 2), ("review", 2), ("lead", 2)])
             ledger.mark("L:paused")
             sample.store.db.close()
             sample.store = Store(storage)
@@ -495,6 +638,7 @@ class CombinedPilotTests(SignedFixture, unittest.IsolatedAsyncioTestCase):
             sample.github_allowed = True
             await guarded.run_review("L", False)
             self.assertEqual(len(calls), 13)
+            self.assertEqual(large_stages[-1], ("synthesis", None))
             self.assertEqual(calls.count("us.anthropic.fixture"), 8)
             self.assertEqual(calls.count("gemini-fixture"), 3)
             self.assertEqual(calls.count("fixture-responses"), 2)

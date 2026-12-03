@@ -22,6 +22,22 @@ class Pause(BaseException):
     """Leave the checkpoint intact before synthesis without reserving a slot."""
 
 
+def observe_monthly_budget(ledger, store):
+    from app.database import driver
+    from app.usage import monthly
+    try:
+        measured = monthly(store)
+    except (driver.Error, ValueError, TypeError, KeyError, OSError):
+        measured = None
+    try:
+        receipt = ledger.record_monthly_budget(measured)
+    except Blocked as exc:
+        print(json.dumps({"scenario": "M", "status": "NOT VERIFIED", "reason": str(exc)}))
+        return False
+    print(json.dumps({"scenario": "M", "status": "VERIFIED", "receipt": receipt}))
+    return True
+
+
 def protected_root():
     require(os.name == "nt", "The controlled lab requires Windows and a DPAPI-protected ledger.")
     # SHGetKnownFolderPath is unnecessary here. CSIDL_LOCAL_APPDATA retrieves the
@@ -293,18 +309,25 @@ class Lab:
 
     async def run_review(self, scenario, pause):
         from app.final_review_panel import selected_panel
+        self.ledger.admit(("L-pause" if pause else "L-resume") if scenario == "L" else "S", None)
         scope = self.scope(scenario)
         frozen = {}
+        first_batch_only = False
+        pending_checkpoints = {}
         self.check()
         self.store.require_conversation(scope["chat_id"])
         require(not self.store.rows("SELECT id FROM turns WHERE conversation=?", (scope["chat_id"],)),
                 "Use the dedicated, unused saved chat for this validation.")
-        saved = self.store.rows("SELECT call FROM final_review_calls WHERE conversation=?", (scope["chat_id"],))
-        dispatch = self.store.rows("SELECT reservations FROM final_review_dispatch WHERE conversation=?", (scope["chat_id"],))
+
+        def check_saved_stages(count):
+            chat = (scope["chat_id"],)
+            saved = self.store.rows("SELECT call FROM final_review_calls WHERE conversation=?", chat)
+            dispatch = self.store.rows("SELECT reservations FROM final_review_dispatch WHERE conversation=?", chat)
+            require(len(saved) == count and [r["reservations"] for r in dispatch] == ([count] if count else []),
+                    "The saved review does not match the required checkpoint state.")
+
         resuming = scenario == "L" and not pause
-        require(len(saved) == (6 if resuming else 0)
-                and [row["reservations"] for row in dispatch] == ([6] if resuming else []),
-                "The saved review does not match the required checkpoint state.")
+        check_saved_stages(6 if resuming else 0)
         routes = {name: self.profile(name) for name in scope["destinations"]}
         selected, lead = selected_panel(self.store, False)
         require({p["id"] for p in selected} == {p["id"] for _, p in routes.values()}
@@ -313,7 +336,17 @@ class Lab:
         read = self.review.read_manifest
         collect = self.review.collect
         access = self.review.check_pinned_access
+        encode_review = self.review.encode
         evidence_error = self.review.EvidenceInvalid
+        confirm_checkpoint = self.ledger.confirm_checkpoint
+
+        class PilotCheckpoint(self.review.ReviewCheckpoint):
+            def save(self, key, text):
+                # The engine calls save only after successful report validation.
+                slot = pending_checkpoints.pop(asyncio.current_task(), None)
+                require(slot is not None, "A checkpoint has no matching pilot dispatch.")
+                super().save(key, text)
+                confirm_checkpoint(slot)
 
         def check():
             try:
@@ -333,8 +366,19 @@ class Lab:
             packet = await collect(*args, **kwargs)
             batches = kwargs["batches_out"]
             verify_packet(scope, packet, batches, scenario)
-            frozen.update(packet=packet, batches=batches)
+            frozen.update(packet=packet, batches=list(batches))
+            if first_batch_only:
+                del batches[1:]
             return packet
+
+        def encode_prompt(value):
+            # The batch-1 prompts and checkpoint identities must match the full
+            # two-batch execution, even when the first pass only schedules batch 1.
+            if first_batch_only and isinstance(value, dict):
+                evidence = value.get("evidence")
+                if isinstance(evidence, dict) and evidence.get("batch", {}).get("id") == 1:
+                    value = {**value, "evidence": {**evidence, "batch_count": len(frozen["batches"])}}
+            return encode_review(value)
 
         async def pinned_access(services, packet, recheck, commits, *, verify_pr=True):
             try:
@@ -348,6 +392,8 @@ class Lab:
 
         async def guarded_call(store, profile, prompt, system, client, chatgpt, recheck, **kwargs):
             recheck()
+            task = asyncio.current_task()
+            pending_checkpoints.pop(task, None)
             name = by_profile[profile["id"]]
             slot = review_slot(scenario, name, prompt, kwargs["origin"])
             if ":lead" in slot:
@@ -358,22 +404,24 @@ class Lab:
                 raise Pause
             route = routes[name][0]
             try:
-                return await metered(self.ledger, slot, route, self.call, store, profile, prompt,
-                                     system, client, chatgpt, recheck, **kwargs)
+                result = await metered(self.ledger, slot, route, self.call, store, profile, prompt,
+                                       system, client, chatgpt, recheck, **kwargs)
+                pending_checkpoints[task] = slot
+                return result
             except Blocked as exc:
                 raise evidence_error(str(exc)) from None
 
         # These module-local bindings exist only in this one-operation process.
         # No app server, arbitrary question, configurable meter or other tool route.
         question = f"Review {scope['url']} using pinned source evidence. Cite exact changed-source lines and identify evidence gaps."
-        with patch.multiple(self.review, read_manifest=pinned_manifest, collect=pinned_collect,
-                            check_pinned_access=pinned_access, call=guarded_call):
+        async def run_pass():
             running = self.review.run(self.store, scope["chat_id"], question, client_factory=self.client,
                                       services_factory=lambda cfg: self.github(scope, cfg), chatgpt=self.chatgpt,
                                       access_check=check)
             async with aclosing(running):
                 async for event in running:
                     if event["event"] == "done":
+                        require(not pause, "The review did not reach the required synthesis hold.")
                         result = event.get("final_review", {}).get("execution", {})
                         require(result.get("complete") and result.get("durable_dispatch_budget"),
                                 "The review did not complete with durable checkpoint protection.")
@@ -383,6 +431,18 @@ class Lab:
                         self.ledger.mark(f"{scenario}:complete")
                         print(json.dumps({"scenario": scenario, "new": expected[0], "recovered": expected[1],
                                           "review_reservations": expected[2]}))
+
+        with patch.multiple(self.review, read_manifest=pinned_manifest, collect=pinned_collect,
+                            check_pinned_access=pinned_access, call=guarded_call, encode=encode_prompt,
+                            ReviewCheckpoint=PilotCheckpoint):
+            if scenario == "L" and pause:
+                first_batch_only = True
+                try:
+                    await run_pass()
+                except Pause:
+                    check_saved_stages(3)
+                first_batch_only = False
+            await run_pass()
 
 
 def main(argv=None):
@@ -404,7 +464,8 @@ def main(argv=None):
     if args.action == "inspect":
         print(json.dumps(state, indent=2))
         return
-    ledger.admit(args.action, args.subject)
+    if args.action != "M":
+        ledger.admit(args.action, args.subject)
     from app.store import Store
     from app.chatgpt import ChatGPT
     provision = ledger.data["workspace"]
@@ -418,18 +479,15 @@ def main(argv=None):
         os.environ[flag] = "1"
     store = Store(workspace)
     try:
+        if args.action == "M":
+            if not observe_monthly_budget(ledger, store):
+                sys.exit(1)
+            return
         lab = Lab(ledger, store, ChatGPT(store))
         if args.action == "E":
             asyncio.run(lab.evidence(args.subject))
         elif args.action in {"P", "G"}:
             asyncio.run(lab.access(args.subject or "G"))
-        elif args.action == "M":
-            from app.usage import monthly
-            measured = monthly(store)
-            verified = measured["budget"]["mode"] == "stop" and measured["budget_status"] == "reached"
-            ledger.mark("M:observed")
-            print(json.dumps({"scenario": "M", "month": measured["month"], "stop_status_verified": verified,
-                              "cost_coverage": measured["cost_coverage"]}))
         else:
             try:
                 asyncio.run(lab.run_review("S" if args.action == "S" else "L", args.action == "L-pause"))

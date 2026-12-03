@@ -2,6 +2,8 @@
 
 Status **UNAPPROVED**. Do not provision real provider access, collect live quotas or execute this sequence as part of offline verification.
 
+The proposed A/C small review and the ChatGPT profile check leave unpriced entries in current monthly accounting. Under the existing accounting rules, the full sequence cannot pass M. Resolve this separately with the approver before any paid step. Never remove real usage records, assign an arbitrary zero price, or use another workspace to get a passing receipt.
+
 ## Provision after separate authorization
 
 1. From a clean isolated checkout, reverify PR #14 `04f55c86d85c9c7c0ac2a3affe4d552c96599563`, PR #15 `cc24e2cf1c092e3749ac70603cfbe778efe2030e`, integration `1156fe3db032df705e8e64febbcf902385b49965` and main `9e1a7f31dd8350e59750ebeac3b7b26db61f5ff7`. Reconcile any newer SHA with the approver. Build and verify a clean local combination containing the two engine changes and this lab. The integration-only checkout lacks the required engine. Sign the exact combined checkout commit after verification. Keep dependency installation, the Python executable and import paths controlled. Disable unapproved network/endpoint overrides for the lab process; if policy requires one, stop and obtain a compatible transport policy.
@@ -28,6 +30,7 @@ python -m tools.rev03_live_validation.lab inspect
 python -m tools.rev03_live_validation.lab S
 # Configure the disposable workspace's known UTC month stop threshold, then close the settings process.
 python -m tools.rev03_live_validation.lab M
+# Stop here unless M printed VERIFIED. A legitimate local accounting correction can be inspected by rerunning M.
 # Restore the previous threshold and select B in place of C in the saved panel. Close settings again.
 python -m tools.rev03_live_validation.lab L-pause
 python -m tools.rev03_live_validation.lab inspect
@@ -41,8 +44,8 @@ python -m tools.rev03_live_validation.lab inspect
 | E | Both exact snapshots, no inference. Recheck source manifest equality, all required blob IDs and bytes, and approved batch plan. No modifications to GitHub. |
 | P | One fixed tool-free attempt per approved route in A/B/C order. Compare local receipts and authoritative usage separately, including partial counters. A failed or ambiguous access result stops the pilot; do not repeat P. |
 | S | Three dispatches, zero recoveries, exactly 3/57. Inspect the saved independent and lead reports using an approved read-only workspace viewer. Compare pins, lines, evidence and model identity. Inspect ChatGPT plan and account records separately if approved. |
-| M | Zero calls. A positive known UTC-month subtotal and a stop threshold at or below it should display `reached`. Without a positive reliable subtotal, record `NOT VERIFIED`. Do not dispatch to test the stop. Restore the previous threshold before L. |
-| L | Six returned stages, six saved validated checkpoints and exactly 12 pilot reservations at pause. A fresh CLI process on the unchanged saved workspace recovers six and sends only A's synthesis. Require 7/57 for L, 13 pilot reservations and A/B/C totals 8/3/2. Record successful context sizes supported by the approved profiles; larger limits remain unverified. |
+| M | Zero calls. Require `stop`, the current UTC month, finite positive threshold and subtotal, threshold at or below subtotal, `reached`, complete coverage, zero unpriced requests and zero missing usage calls. `VERIFIED` stores those facts in the protected ledger. `NOT VERIFIED` clears any earlier receipt and keeps both L commands blocked. Restore the previous threshold only after verification. |
+| L | Both batch-1 reviewer checkpoints precede the batch-1 lead checkpoint. That lead unlocks the batch-2 reviewers, followed by the batch-2 lead. `L-pause` runs batch 1 first and reuses its three checkpoints while running batch 2. At pause, require six validated checkpoints and 12 pilot reservations. A fresh CLI process revalidates the current-month M receipt and recovers all six checkpoints before A dispatches synthesis. Require 7/57 for L, 13 pilot reservations and A/B/C totals 8/3/2. Larger context limits remain unverified. |
 | G, optional | Run `python -m tools.rev03_live_validation.lab G` only under its separate signed approval. One bounded fixed-prompt attempt. A success verifies only that outcome. Verify terminal usage only if a failed/incomplete response independently exposes counters; never deliberately exceed the envelope to force failure. |
 
 Review `inspect` after each paid step. A `null` estimate or unknown/partial coverage is unavailable usage. Never treat it as zero or release its reservation. All attempted exposures are retained, including in-flight and cancelled calls. An observed token-bound breach latches a stop. Continue only while assumptions remain valid and reconciliation agrees with the authorized plan. Use a provider-side hard ceiling or dedicated bounded exposure evidence; the lab cannot observe an invoice or other consumers before a request. The workspace monthly estimate is an independent second guard.
