@@ -1013,6 +1013,8 @@ def create_app(store=None, services_factory=Services, client_factory=ai_client, 
         if not isinstance(body, dict):
             raise ValueError("Expected a question object")
         cid, question = body.get("conversation"), body.get("question")
+        if not isinstance(cid, str) or not re.fullmatch(r"(?:private-)?[0-9a-f]{32}", cid):
+            raise ValueError("Invalid conversation identifier.")
         from app.local_ai import selection as local_selection
         local_model = local_selection(body,request,live_local_ai)
         chat_store = session["private_chats"].get(cid, store)

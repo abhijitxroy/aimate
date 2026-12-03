@@ -29,6 +29,55 @@ def zipped(entries,compression=zipfile.ZIP_STORED):
 
 
 class DocumentTests(unittest.TestCase):
+    def test_failed_second_insert_rolls_back_request_batch_and_allows_retry(self):
+        async def answer(*args, **kwargs):
+            yield {"event": "done"}
+
+        with tempfile.TemporaryDirectory() as directory:
+            store = Store(directory)
+            try:
+                cid = store.new_conversation()
+                existing = {"name": "existing.txt", "size": 4, "text": "old!", "kind": "text", "notice": ""}
+                save(store, cid, [existing])
+                documents = [existing, {**existing, "name": "first.txt"}, {**existing, "name": "second.txt"}]
+                payload = {"conversation": cid, "question": "Summarize the notes", "documents": documents,
+                           "attachments": [{"name": item["name"], "size": item["size"]} for item in documents]}
+                store.execute("""CREATE TRIGGER fixture_second_insert BEFORE INSERT ON documents
+                    WHEN NEW.name='second.txt' BEGIN SELECT RAISE(ABORT,'fixture write failure'); END""")
+                with (TestClient(create_app(store, demo=False), raise_server_exceptions=False) as client,
+                      patch("app.main.run_turn", answer)):
+                    login = client.post("/api/login", json={"password": store.password})
+                    client.headers["X-CSRF-Token"] = login.json()["csrf"]
+                    self.assertEqual(client.post("/api/chat", json=payload).status_code, 500)
+                    self.assertEqual(store.rows("SELECT name FROM documents"), [{"name": "existing.txt"}])
+                    store.execute("DROP TRIGGER fixture_second_insert")
+                    for _ in range(2):
+                        self.assertIn('"event": "done"', client.post("/api/chat", json=payload).text)
+                    self.assertEqual([row["name"] for row in store.rows("SELECT name FROM documents ORDER BY name")],
+                                     ["existing.txt", "first.txt", "second.txt"])
+            finally:
+                store.db.close()
+
+    def test_malformed_conversation_identifiers_are_rejected_before_attachment_writes(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = Store(directory)
+            try:
+                attachment = {"name": "notes.txt", "size": 5}
+                payload = {"question": "Summarize the notes", "attachments": [attachment],
+                           "documents": [{**attachment, "text": "notes", "kind": "text", "notice": ""}]}
+                with TestClient(create_app(store, demo=False)) as client:
+                    login = client.post("/api/login", json={"password": store.password})
+                    client.headers["X-CSRF-Token"] = login.json()["csrf"]
+                    for value in ([], {}, None, False, 17, "", "wrong", "f" * 31, "private-"):
+                        with self.subTest(value=value):
+                            response = client.post("/api/chat", json={**payload, "conversation": value})
+                            self.assertEqual(response.status_code, 400)
+                            self.assertEqual(response.json()["detail"], "Invalid conversation identifier.")
+                for table in ("documents", "conversations", "turns"):
+                    self.assertFalse(store.rows(f"SELECT 1 FROM {table}"))
+            finally:
+                store.db.close()
+
     def test_rejected_concurrent_chats_do_not_save_attachments(self):
         async def exercise(store):
             active = 0

@@ -35,3 +35,5 @@ The chat API enforces the existing 12,000,000-byte request limit for both
 fixed-length and streamed submissions. The reply slot and current session
 access are checked before saving attachment text. If a chat is already
 answering or the workspace is at capacity, retry after a slot is free.
+Saved attachment text is written as a single batch. A failed batch leaves
+existing attachments in place and can be retried.
