@@ -12,7 +12,7 @@ from urllib.parse import quote, unquote
 
 import httpx
 
-from app.validation import clean_path, number, ref, scoped_jql, valid_base
+from app.validation import clean_path, github_link, number, ref, scoped_jql, valid_base
 
 OPERATIONS = {
     "github": ["create_issue", "comment_issue", "update_issue", "create_branch",
@@ -104,14 +104,20 @@ class Services:
         if service not in OPERATIONS:
             raise ValueError("Unknown service")
         cfg = self.config.get(service, {})
-        public_github = (service == "github" and cfg.get("url", "").rstrip("/") == "https://api.github.com"
+        public_base = github_link(cfg.get("url", ""), "https://api.github.com") if service == "github" else None
+        public_github = (public_base is not None and public_base.hostname == "api.github.com"
+                         and public_base.path in {"", "/"} and not public_base.query and not public_base.fragment
                          and bool(cfg.get("repos")))
         if not cfg.get("token") and not public_github:
             raise ValueError(f"Configure the {service} token first")
         return cfg
 
     def repo(self, value):
-        if value not in self.section("github").get("repos", []):
+        if not isinstance(value, str) or not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", value):
+            raise ValueError("Repository is outside your configured scope")
+        allowed = self.section("github").get("repos", [])
+        if any(part in {".", ".."} for part in value.split("/")) or not any(
+                isinstance(repo, str) and repo.isascii() and value.lower() == repo.lower() for repo in allowed):
             raise ValueError("Repository is outside your configured scope")
         return value
 

@@ -91,7 +91,10 @@ Credential JSON and tokens are encrypted and omitted from public profile respons
 The app shows the planned call count before dispatch. Every new invocation is
 metered through **Usage & billing**. Before each new model call, stop mode checks
 recorded spend. Parallel calls already in flight may finish. Unknown provider
-usage remains unavailable and any known token subtotal is labeled partial.
+usage remains unavailable and any known token subtotal is labeled partial. The Responses
+adapters report inclusive input in the review summary. Billing separates cached input
+only when the provider supplies a valid nested partition. Missing or invalid counters
+remain incomplete, including when the provider explicitly reports zero total input.
 Recovered stages make no new call. A cancelled call or a lost response can have
 an unknown outcome. Provider-reported usage is retained when available, even if
 the resulting findings fail validation.

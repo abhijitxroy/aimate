@@ -223,6 +223,31 @@ class MeterTests(unittest.TestCase):
             enforce_budget(self.store)
 
 
+    def test_responses_partition_provenance_and_cost_coverage_by_bucket(self):
+        for provider in ("chatgpt", "bedrock-openai"):
+            cfg = {"ai": {"provider": provider}}
+            samples = [({"input_tokens": 0, "output_tokens": 0}, {"cache_partition": "missing"}),
+                       ({"input_tokens": 5, "output_tokens": None}, {"output_tokens": "null", "cache_partition": "missing"}),
+                       ({"input_tokens": 3}, {"output_tokens": "missing", "cache_partition": "missing"}),
+                       ({"input_tokens": 9, "output_tokens": 1, "cache_read_input_tokens": 7,
+                         "input_tokens_details": {"cached_tokens": 2}}, None)]
+            for incoming, reason in samples:
+                with Call(self.store, cfg, provider, "fixture") as meter:
+                    meter.complete({"usage": incoming})
+                row = self.store.rows("SELECT tokens FROM usage_events WHERE provider=? ORDER BY created DESC LIMIT 1",
+                                      (provider,))[0]
+                tokens = json.loads(row["tokens"])
+                self.assertEqual(tokens.get("_incomplete"), reason)
+                if reason is None:
+                    self.assertEqual((tokens["input_tokens"], tokens["cache_read_input_tokens"]), (7, 2))
+        result = report(self.store)
+        for row in (result["totals"], result["daily"][0], *result["models"]):
+            multiplier = 1 if "model" in row else 2
+            self.assertEqual(row["input_tokens"] + row["cache_read_input_tokens"], 17 * multiplier)
+            self.assertEqual(row["output_tokens"], multiplier)
+            self.assertIsNone(row["estimated_usd"])
+        self.assertEqual(result["monthly"]["unpriced_requests"], 8)
+
     def test_cache_provenance_distinguishes_missing_null_malformed_and_zero(self):
         from app.opencode_bedrock import message
 

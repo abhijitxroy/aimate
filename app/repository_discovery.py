@@ -30,7 +30,10 @@ def requested(question, config):
     result={}
     for match in re.finditer(r"https://[^\s<>()\[\]\"']+",text):
         value=match.group().rstrip(".,;")
-        parsed=urlsplit(value)
+        try:
+            parsed=urlsplit(value)
+        except ValueError:
+            continue
         parts=parsed.path.strip("/").split("/")
         if len(parts)<2:
             continue

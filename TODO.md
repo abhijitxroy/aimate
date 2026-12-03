@@ -22,7 +22,8 @@ after interruption. Live large-PR and provider validation remain open.
 REV-03 (`final-pr-review-expanded-coverage`) implements [bounded changed-source
 batches](docs/final-pr-review.md#evidence-and-limits) and the
 [cumulative 57-dispatch ceiling](docs/large-reviews.md#reviewer-and-lead-recovery)
-for saved reviews. Live and wider-evidence validation remain open.
+for saved reviews. The offline follow-up covers mixed-case GitHub scope and
+Responses usage coverage. Live and wider-evidence validation remain open.
 
 Current recheck on **27 November 2026**: the live To-do list contains
 **105 completed and 50 open** tasks. The original audited app list has 32 completed

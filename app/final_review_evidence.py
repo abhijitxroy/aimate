@@ -3,12 +3,13 @@ from bisect import bisect_right
 import hashlib
 import json
 import re
-from urllib.parse import quote, urlsplit
+from urllib.parse import quote
 
 from app.review import ReviewReader
 from app.connectors import scrub
 from app.final_review_batches import citation_lines, encode, partition
 from app.final_review_sources import SourceCheckpoint, blob_sha
+from app.validation import github_link
 
 MAX_PACKET_BYTES = 640_000  # serialized frozen packet (UTF-8 bytes)
 MAX_SOURCE_BYTES = 300_000
@@ -22,14 +23,17 @@ LINE_ENDINGS = {ending: label for label, ending in zip("_nbrvfcdexsu",
 
 
 def target(question, config):
-    urls = re.findall(r"https?://[^\s<>\"()]+", question)
+    urls = re.findall(r"(?<![\w@:/+-])https://[^\s<>\"()]+", question, re.I)
     matches = []
-    host = urlsplit(config.get("github", {}).get("url", "")).hostname
-    allowed = {"github.com", "api.github.com"} if host in {"api.github.com", "github.com"} else {host}
+    host = config.get("github", {}).get("url", "")
     for url in urls:
-        parts = urlsplit(url.rstrip(".,"))
-        match = re.fullmatch(r"/([^/]+/[^/]+)/pull/([1-9]\d*)/?", parts.path)
-        if match and parts.hostname in allowed and not parts.username and not parts.password:
+        parts = github_link(url.rstrip(".,"), host)
+        if parts is None:
+            continue
+        match = re.fullmatch(r"/([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)/pull/([1-9][0-9]{0,19})/?", parts.path)
+        if match is None and parts.hostname == "api.github.com":
+            match = re.fullmatch(r"/repos/([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)/pulls/([1-9][0-9]{0,19})/?", parts.path)
+        if match and not any(part in {".", ".."} for part in match[1].split("/")):
             matches.append((match[1].lower(), int(match[2])))
     return next(iter(set(matches))) if len(set(matches)) == 1 else None
 

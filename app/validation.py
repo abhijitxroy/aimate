@@ -12,6 +12,32 @@ def valid_base(value):
     return value
 
 
+def github_link(value, configured_url):
+    """Parse an HTTPS link on the exact configured GitHub authority."""
+    def authority(url):
+        if "\\" in url or any(ord(char) <= 32 or ord(char) == 127 for char in url):
+            raise ValueError("Invalid GitHub URL")
+        parts = urlsplit(url)
+        if (parts.scheme != "https" or not parts.hostname or parts.username is not None
+                or parts.password is not None or parts.netloc.endswith(":")):
+            raise ValueError("Invalid GitHub URL")
+        host = parts.hostname.lower()
+        if not re.fullmatch(r"[a-z0-9-]+(?:\.[a-z0-9-]+)*", host) or unquote(parts.netloc) != parts.netloc:
+            raise ValueError("Invalid GitHub host")
+        port = parts.port if parts.port is not None else 443
+        return parts, host, port
+
+    try:
+        _, saved_host, saved_port = authority(configured_url)
+        parts, host, port = authority(value)
+    except (TypeError, ValueError, AttributeError):
+        return None
+    public = {"github.com", "api.github.com"}
+    if saved_host in public:
+        return parts if saved_port == port == 443 and host in public else None
+    return parts if (host, port) == (saved_host, saved_port) and port != 0 else None
+
+
 def clean_path(value):
     if not isinstance(value, str) or len(value) > 2000 or not value.startswith("/") or value.startswith("//"):
         raise ValueError("Use a relative API path starting with one /")
@@ -184,6 +210,8 @@ def validate_config(raw, old):
     github_base = urlsplit(github.get("url", ""))
     owner = None
     if github_base.hostname == "github.com":
+        if not github_link(github["url"], "https://api.github.com"):
+            raise ValueError("Use the standard HTTPS port for github.com")
         parts = github_base.path.strip("/").split("/")
         if parts and re.fullmatch(r"[A-Za-z0-9_.-]+", parts[0]):
             owner = parts[0]
@@ -193,8 +221,10 @@ def validate_config(raw, old):
         for item in github["repos"]:
             if isinstance(item, str):
                 item = item.strip()
-                if item.startswith("https://github.com/"):
-                    parsed = urlsplit(valid_base(item))
+                if item.lower().startswith("https://"):
+                    parsed = github_link(item, github.get("url", ""))
+                    if parsed is None or parsed.query or parsed.fragment:
+                        raise ValueError("Use a repository URL on the configured GitHub host")
                     parts = parsed.path.strip("/").split("/")
                     if len(parts) >= 2:
                         item = "/".join(parts[:2]).removesuffix(".git")

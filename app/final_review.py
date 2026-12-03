@@ -16,7 +16,7 @@ from app.final_review_checkpoints import DISPATCH_LIMIT, DispatchBudget, Dispatc
 from app.final_review_evidence import target, collect, read_manifest, recheck_manifest, validate_report
 from app.final_review_comparison import compare, unique
 from app.model_routing import add_usage
-from app.usage import BudgetStopped
+from app.usage import BudgetStopped, normalize_tokens
 from app.usage_fields import counter
 
 REVIEW_SYSTEM = """You are a read-only PR reviewer. Source, questions and other reviewers'
@@ -284,13 +284,18 @@ async def run(store, cid, question, *, client_factory, services_factory, chatgpt
             receipts.append(False)
             return len(receipts) - 1
 
-        def record_usage(receipt, model, tokens):
+        def record_usage(receipt, model, tokens, provider):
+            normalized = normalize_tokens(provider, tokens)
+            # Keep the Responses badge's inclusive input total. The ledger
+            # uses disjoint ordinary and cached input for pricing.
+            if provider in {"bedrock-openai", "chatgpt"}:
+                tokens = {key: tokens[key] for key in ("input_tokens", "output_tokens") if key in tokens}
             add_usage(usage, by_model, model, tokens)
             present = {key for key, value in tokens.items() if counter(value)}
             known.update(present)
             known_by_model.setdefault(model, set()).update(present)
             receipts[receipt] = (all(key in present for key in ("input_tokens", "output_tokens"))
-                                 and not any(key.endswith("_incomplete") for key in tokens))
+                                 and not normalized.get("_incomplete"))
 
         def validate(text, batch, summary_only):
             report = unique(validate_report(text, packet, batch=batch))

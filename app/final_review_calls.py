@@ -51,7 +51,7 @@ async def call(store, profile, prompt, system, client_factory, chatgpt, access_c
             meter.complete(response)
             usage = raw(response.get("usage"))
             if on_usage:
-                on_usage(receipt, model, usage)
+                on_usage(receipt, model, usage, provider)
         text = "".join(part.get("text", "") for item in response.get("output", [])
                        if item.get("type") == "message" for part in item.get("content", [])
                        if part.get("type") == "output_text")
@@ -67,12 +67,19 @@ async def call(store, profile, prompt, system, client_factory, chatgpt, access_c
             access_check()
             with Call(store, config, model, origin, before_dispatch=before_dispatch) as meter:
                 receipt = on_dispatch() if on_dispatch else None
-                async with asyncio.timeout(180):
-                    response = await client.messages.create(**args)
+                try:
+                    async with asyncio.timeout(180):
+                        response = await client.messages.create(**args)
+                except ValueError as exc:
+                    # The Bedrock adapter can attach counters to an error;
+                    # the meter commits them as the error leaves the context.
+                    if provider == "bedrock-openai" and on_usage and isinstance(getattr(exc, "usage", None), dict):
+                        on_usage(receipt, model, exc.usage, provider)
+                    raise
                 meter.complete(response)
                 usage = raw(getattr(response, "usage", None))
                 if on_usage:
-                    on_usage(receipt, model, usage)
+                    on_usage(receipt, model, usage, provider)
                 access_check()
                 if getattr(response, "stop_reason", None) in {"max_tokens", "tool_use", "refusal"}:
                     raise ValueError("The reviewer did not finish a tool-free report. Coverage remains incomplete.")

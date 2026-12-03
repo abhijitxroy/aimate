@@ -3,21 +3,18 @@ import json
 import re
 import secrets
 import time
-from urllib.parse import urlsplit
 
 from app.connectors import scrub
-from app.validation import validate_config
+from app.validation import github_link, validate_config
 
 
 def repository_name(value, config):
     if not isinstance(value, str):
         raise ValueError("Provide a repository as OWNER/REPO or its GitHub URL.")
     value = value.strip().rstrip("/")
-    if value.startswith("https://"):
-        parsed = urlsplit(value)
-        api_host = urlsplit(config.get("github", {}).get("url", "")).hostname
-        web_host = "github.com" if api_host == "api.github.com" else api_host
-        if parsed.hostname != web_host or parsed.username or parsed.password or parsed.query or parsed.fragment:
+    if value.lower().startswith("https://"):
+        parsed = github_link(value, config.get("github", {}).get("url", ""))
+        if parsed is None or parsed.query or parsed.fragment:
             raise ValueError("Use a repository URL on the saved GitHub host. Set a different host in Settings first.")
         value = parsed.path.strip("/")
     if value.endswith(".git"):
