@@ -129,20 +129,14 @@ def message(model,text,calls,usage):
         except (ValueError,KeyError):raise ValueError("The model returned invalid tool arguments.") from None
         if not isinstance(arguments,dict):raise ValueError("The model returned invalid tool arguments.")
         blocks.append({"type":"tool_use","id":call["id"],"name":call["function"]["name"],"input":arguments})
-    incoming=None
-    if usage is not None:
-        prompt=usage.get("prompt_tokens",0);cached=(usage.get("prompt_tokens_details") or {}).get("cached_tokens",0)
-        output=usage.get("completion_tokens",0)
-        if any(type(n) is not int or n<0 for n in (prompt,cached,output)) or cached>prompt:
-            raise ValueError("The gateway returned invalid usage counts.")
-        incoming={"input_tokens":prompt-cached,"output_tokens":output,"cache_read_input_tokens":cached}
+    from app.usage_fields import message_usage, openai_chat
     try:
         result=Message.model_validate({"id":"opencode-reply","type":"message","role":"assistant","model":model,
                                       "content":blocks,"stop_reason":"tool_use" if calls else "end_turn",
-                                      "stop_sequence":None,"usage":incoming or {"input_tokens":0,"output_tokens":0}})
+                                      "stop_sequence":None,"usage":{"input_tokens":0,"output_tokens":0}})
     except ValueError:
         raise ValueError("The OpenCode gateway returned an invalid reply.") from None
-    return result if incoming is not None else result.model_copy(update={"usage":None})
+    return result.model_copy(update={"usage":message_usage(openai_chat(usage))})
 
 
 class Client:

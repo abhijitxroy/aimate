@@ -2221,6 +2221,40 @@ class BrowserRegressionTests(unittest.TestCase):
         self.page.wait_for_function("() => document.querySelector('#question').value.includes('Synthetic build #11')")
         self.assertEqual(len(self.context.request.get(self.url+f"/api/conversations/{existing}").json()["turns"]),before)
 
+    def test_usage_panel_displays_missing_cost_without_zero_invoice_difference(self):
+        def usage(route):
+            original = route.fetch()
+            body = original.json()
+            body["totals"].update(requests=1, unpriced_requests=1, estimated_usd=None)
+            body["monthly"].update(estimated_usd=None, unpriced_requests=1, missing_usage_calls=0)
+            body["bill_comparisons"] = [{"month": "2026-05", "model": "fixture", "amount": 7,
+                                         "estimated_usd": None, "difference_usd": None}]
+            route.fulfill(response=original, json=body)
+
+        self.page.route("**/api/usage?**", usage)
+        self.page.locator("#sidebarTools").evaluate("el => { el.open = true; }")
+        self.page.locator("#openUsage").click()
+        self.expect(self.page.locator("#usageSummary")).to_contain_text("Unavailable")
+        self.expect(self.page.locator("#usageBilling")).to_contain_text("estimated Unavailable, difference Unavailable")
+        self.expect(self.page.locator("#usageBilling")).not_to_contain_text("$0.00")
+
+    def test_usage_budget_displays_incomplete_coverage_next_to_subtotal(self):
+        def usage(route):
+            original = route.fetch()
+            body = original.json()
+            partial = {"requests": 1, "unpriced_requests": 0, "missing_usage_calls": 1,
+                       "estimated_usd": 2, "cost_coverage": "partial"}
+            body["totals"].update(partial)
+            body["monthly"].update(partial, budget_status="coverage_unknown", budget={"monthly_usd": 5, "mode": "stop"})
+            route.fulfill(response=original, json=body)
+
+        self.page.route("**/api/usage?**", usage)
+        self.page.locator("#sidebarTools").evaluate("el => { el.open = true; }")
+        self.page.locator("#openUsage").click()
+        self.expect(self.page.locator("#usageBilling")).to_contain_text("known usage only")
+        self.expect(self.page.locator("#usageBilling")).to_contain_text("Budget coverage unknown")
+        self.expect(self.page.locator("#usageBilling")).to_contain_text("1 call without usage")
+
     def test_usage_budget_and_bill_comparison_persist(self):
         self.page.locator("#sidebarTools").evaluate("(el) => { el.open = true; }")
         self.page.locator("#openUsage").click()

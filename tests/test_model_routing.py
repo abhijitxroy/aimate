@@ -124,7 +124,9 @@ class RoutingTests(unittest.TestCase):
             saved = json.loads(store.rows("SELECT metadata FROM turn_usage")[0]["metadata"])
             self.assertEqual(saved["route"], "analysis")
             self.assertEqual(saved["usage"], events[-1]["usage"])
-            ledger=sum(sum(json.loads(row["tokens"]).values()) for row in store.rows("SELECT tokens FROM usage_events"))
+            from app.usage import TOKEN_RATES
+            records = [json.loads(row["tokens"]) for row in store.rows("SELECT tokens FROM usage_events")]
+            ledger = sum(record.get(key, 0) for record in records for key in TOKEN_RATES)
             self.assertEqual(ledger,sum(saved["usage"].values()))
             self.assertTrue(ai.closed)
             store.db.close()

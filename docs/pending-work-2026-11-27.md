@@ -60,3 +60,15 @@ Next implementation order: P0 investigation/context and complete source coverage
 | P3 | Another level of user assistance (`audit-0913c4c7266e5c1236b1e71e`) | In progress | Finish implementation and task-specific checks; retain separate live-validation gaps. |
 | P3 | Analysis templates and skills (`audit-b0f4e50a4f5a4b5d8e355c8f`) | In progress | Finish implementation and task-specific checks; retain separate live-validation gaps. |
 | P3 | Daily Scrum Master voice assistant (`backlog-0be296b9e4ffbd54c89c40ca`) | Planned | Finish implementation and task-specific checks; retain separate live-validation gaps. |
+
+
+### Batch 04 billing evidence
+
+BILL-01 records verified provider counters without padding missing fields with
+zero. Estimates and invoice differences remain unavailable where usage cannot
+support them. Reconciliation against an authorized TokenGen account and region
+remains open. See [Usage and billing](billing.md).
+
+Batch 05 preserves missing provider counters and exposes coverage in model,
+day, invoice and budget summaries. Stop mode continues to enforce the known
+estimate only. Live provider and invoice reconciliation remain open.
