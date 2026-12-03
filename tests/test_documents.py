@@ -1,3 +1,4 @@
+import asyncio
 import base64
 import io
 import json
@@ -5,6 +6,7 @@ import tempfile
 import unittest
 import zipfile
 from unittest.mock import patch
+import httpx
 from PIL import Image
 from fastapi.testclient import TestClient
 from app.documents import ingest,save,read
@@ -27,6 +29,84 @@ def zipped(entries,compression=zipfile.ZIP_STORED):
 
 
 class DocumentTests(unittest.TestCase):
+    def test_rejected_concurrent_chats_do_not_save_attachments(self):
+        async def exercise(store):
+            active = 0
+            ready, release = asyncio.Event(), asyncio.Event()
+
+            async def answer(*args, **kwargs):
+                nonlocal active
+                active += 1
+                if active == 3:
+                    ready.set()
+                await release.wait()
+                yield {"event": "done"}
+
+            transport = httpx.ASGITransport(app=create_app(store, demo=False))
+            async with httpx.AsyncClient(transport=transport, base_url="http://testserver") as client:
+                login = await client.post("/api/login", json={"password": store.password})
+                client.headers["X-CSRF-Token"] = login.json()["csrf"]
+                chats = [store.new_conversation() for _ in range(4)]
+                attachment = {"name": "notes.txt", "size": 5}
+                payload = {"question": "Summarize the notes", "attachments": [attachment],
+                           "documents": [{**attachment, "text": "notes", "kind": "text", "notice": ""}]}
+
+                async def request(cid, body):
+                    return await client.post("/api/chat", json={"conversation": cid, **body})
+
+                with patch("app.main.run_turn", answer):
+                    running = [asyncio.create_task(request(cid, {"question": "Existing reply"})) for cid in chats[:3]]
+                    try:
+                        await asyncio.wait_for(ready.wait(), timeout=5)
+                        self.assertEqual((await request(chats[0], payload)).status_code, 409)
+                        self.assertEqual((await request(chats[3], payload)).status_code, 429)
+                        self.assertEqual(store.rows("SELECT id FROM documents"), [])
+                    finally:
+                        release.set()
+                        await asyncio.gather(*running)
+                    response = await request(chats[3], payload)
+                    self.assertIn('"event": "done"', response.text)
+                    self.assertEqual(store.rows("SELECT conversation,name FROM documents"),
+                                     [{"conversation": chats[3], "name": "notes.txt"}])
+                    invalid = {**payload, "documents": [{**payload["documents"][0], "kind": "invalid"}]}
+                    self.assertEqual((await request(chats[3], invalid)).status_code, 400)
+                    self.assertIn('"event": "done"', (await request(chats[3], payload)).text)
+
+        with tempfile.TemporaryDirectory() as directory:
+            store = Store(directory)
+            try:
+                asyncio.run(exercise(store))
+            finally:
+                store.db.close()
+
+    def test_chunked_chat_body_is_bounded_without_content_length(self):
+        async def exercise(store):
+            transport = httpx.ASGITransport(app=create_app(store, demo=False))
+            async with httpx.AsyncClient(transport=transport, base_url="http://testserver") as client:
+                login = await client.post("/api/login", json={"password": store.password})
+                client.headers["X-CSRF-Token"] = login.json()["csrf"]
+                cid = store.new_conversation()
+
+                async def chunks():
+                    yield b'{"conversation":"' + cid.encode() + b'","question":"'
+                    yield b"a" * 180
+                    yield b"b" * 180
+                    return
+
+                with patch("app.main.CHAT_BODY_LIMIT", 300):
+                    response = await client.post("/api/chat", content=chunks(),
+                                                 headers={"Content-Type": "application/json"})
+                self.assertNotIn("Content-Length", response.request.headers)
+                self.assertEqual(response.status_code, 413)
+                self.assertEqual(store.rows("SELECT id FROM documents"), [])
+
+        with tempfile.TemporaryDirectory() as directory:
+            store = Store(directory)
+            try:
+                asyncio.run(exercise(store))
+            finally:
+                store.db.close()
+
     def test_larger_document_http_upload_encrypted_storage_and_legacy_limit(self):
         raw=zipped([("word/document.xml",'<document><t>Large upload evidence</t></document>'),
                     ("word/media/one.bin",b"x"*(3*1024*1024)),

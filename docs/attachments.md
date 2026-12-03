@@ -30,3 +30,8 @@ unless all relevant text pages have been read.
 Saved attachment text belongs to its conversation/account. Private attachment
 text stays in session memory. Restarted saved chats can read their full attachment
 text again. Providers receive the excerpts/pages/images needed for the request.
+
+The chat API enforces the existing 12,000,000-byte request limit for both
+fixed-length and streamed submissions. The reply slot and current session
+access are checked before saving attachment text. If a chat is already
+answering or the workspace is at capacity, retry after a slot is free.
