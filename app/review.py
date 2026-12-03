@@ -78,12 +78,24 @@ class ReviewReader:
         self.changed_files = None
         self.manifest_checked = False
         self.prior = {}
+        self.source_checkpoint = None
         if progress:
             self.pull = tuple(progress["pull"]) if progress.get("pull") else None
             self.expected = {name: [tuple(key) for key in keys] for name, keys in progress["expected"].items()}
             self.pages = {int(page): count for page, count in progress["pages"].items()}
             self.changed_files = progress["changed_files"]
             self.prior = {tuple(value["key"]): value for value in progress["files"]}
+
+    def remember_text(self, key, text, blob_sha, size, ranges):
+        if self.services.public_policy:
+            self.services.public_policy.text(text)
+        lines = text.splitlines(keepends=True) or [""]
+        offsets, position = [], 0
+        for line in lines:
+            offsets.append(position)
+            position += len(line)
+        self.files[key] = {"text": text, "lines": lines, "offsets": offsets, "ranges": ranges,
+                           "blob_sha": blob_sha, "size": size}
 
     async def file(self, args):
         repo = self.services.repo(args.get("repo"))
@@ -111,15 +123,7 @@ class ReviewReader:
                 text = raw.decode("utf-8")
             except (KeyError, binascii.Error, UnicodeError):
                 raise ValueError("File is not valid UTF-8 source content.") from None
-            if self.services.public_policy:
-                self.services.public_policy.text(text)
-            lines = text.splitlines(keepends=True) or [""]
-            offsets, position = [], 0
-            for line in lines:
-                offsets.append(position)
-                position += len(line)
-            self.files[key] = {"text": text, "lines": lines, "offsets": offsets, "ranges": [],
-                               "blob_sha": data.get("sha"), "size": len(raw)}
+            self.remember_text(key, text, data.get("sha"), len(raw), [])
             prior = self.prior.get(key)
             if prior and prior["blob_sha"] == data.get("sha") and prior["total_characters"] == len(text):
                 self.files[key]["ranges"] = prior["ranges"]
@@ -153,6 +157,8 @@ class ReviewReader:
             output = result()
         value["ranges"].append((begin, end))
         value["next_line"], value["next_column"] = output["data"]["next_line"], output["data"]["next_column"]
+        if self.source_checkpoint:
+            self.source_checkpoint.save(key, value, first_unread(value["ranges"], len(value["text"])))
         return output
 
     async def manifest(self, args):

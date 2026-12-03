@@ -178,7 +178,7 @@ def export_backup(source, data_dir, output, password):
             if path.is_relative_to(data_dir):
                 continue
             add("app/" + path.relative_to(source).as_posix(), path.read_bytes())
-        for path in files_under(data_dir):
+        for path in files_under(data_dir, {"final-review-locks"}):
             relative = path.relative_to(data_dir).as_posix()
             if path.name in ("encryption.dpapi", "encryption.key") or path.name.endswith(("-wal", "-shm")):
                 continue

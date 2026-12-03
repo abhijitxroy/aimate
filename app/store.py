@@ -105,6 +105,12 @@ class Store:
         install_performance(self)
         from app.jenkins_evidence import install as install_jenkins_checkpoints
         install_jenkins_checkpoints(self)
+        from app.final_review_panel import install as install_final_review_panel
+        from app.final_review_sources import install as install_final_review_sources
+        from app.final_review_checkpoints import install as install_final_review_calls
+        install_final_review_panel(self)
+        install_final_review_sources(self)
+        install_final_review_calls(self)
         from app.memory import readable_text
         from app.context_brief import backfill
         backfill(self)
@@ -271,9 +277,9 @@ class Store:
             size += length
         return [message for turn in messages for message in turn]
 
-    def save_turn(self, cid, messages, metadata=None):
+    def save_turn(self, cid, messages, metadata=None, *, before_commit=None):
         from app.memory import readable_text
-        with self.lock:
+        with self.lock, self.db:
             next_id = self.db.execute("SELECT max(coalesce((SELECT max(id) FROM turns),0),"
                                      "coalesce((SELECT max(id) FROM conversation_revisions),0))+1").fetchone()[0]
             cur = self.db.execute("INSERT INTO turns (id,conversation,messages,created) VALUES (?,?,?,?)",
@@ -286,7 +292,8 @@ class Store:
             record(self, cid, messages)
             from app.conversation_identity import initialize
             initialize(self,cid,messages)
-            self.db.commit()
+            if before_commit:
+                before_commit()
 
     def action(self, aid):
         rows = self.rows("SELECT * FROM actions WHERE id=?", (aid,))

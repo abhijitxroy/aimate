@@ -25,3 +25,44 @@ Limits remain explicit: GitHub's 3,000-file PR API cap, a 1.4 MB individual
 contents-response limit, 100 cached files / approximately 8 MB per turn, and the
 model's tool-round/context limits. These boundaries produce incomplete coverage,
 never an invented complete review. Continue the same saved chat for larger work.
+
+## Final Review source recovery
+
+The three-model Final Review stores verified Git blob text and contiguous
+read progress in encrypted checkpoints for the current workspace chat.
+After an interruption it refreshes the manifest, verifies access to each
+reused repository revision, and resumes at the first unread character.
+An unchanged source can be reused only when it remains in the fresh
+manifest at the same repository, path, and commit. Expired, corrupt, or
+unverifiable entries fall back to the ordinary scoped fetch.
+
+Recovery can be disabled with `AIMATE_FINAL_REVIEW_RESUME_ENABLED=0`.
+Private chats skip these checkpoints. Editing or permanently deleting the
+chat clears them. Checkpoints are eligible for reuse for 24 hours and
+bounded to 3 MB of encrypted records per chat. Expired entries for a chat
+are cleaned on the workspace's next Final Review. Existing limits still apply.
+
+The 60-source fixture interrupted after 15 reads. Retry fetched 45 sources
+with checkpoints enabled and 60 with them disabled. The final evidence
+packets matched. Live GitHub/provider recovery remains unverified.
+
+## Reviewer and lead recovery
+
+An unfinished Final Review saves each bounded, validated response before
+continuing. A retry on the same chat, PR, and request restores responses only
+when the current evidence, provider profile, prompt, and call role match.
+A changed independent report also changes the lead's input. Invalid responses
+are retried. A complete saved review removes its model checkpoints in the
+same transaction. A local process lock prevents concurrent recovery in the
+same chat. Lock files are excluded from portable backups.
+
+Model checkpoints expire after 24 hours, are encrypted, and are limited to
+16 MB per chat. Private chats skip them. Disable this recovery using
+`AIMATE_FINAL_REVIEW_CALL_RESUME_ENABLED=0`. Ambient Bedrock IAM responses
+are excluded when no explicit credential identity is saved. Reused results
+make no new provider call. The usage badge for the recovered turn reflects
+new calls on that attempt, and earlier billable calls remain in usage history.
+
+A request can repeat if the provider completed it before the validated
+response reached durable storage. Hosted and live provider validation is
+tracked separately from the local recovery fixtures.

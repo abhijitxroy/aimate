@@ -8,6 +8,7 @@ from urllib.parse import quote, urlsplit
 from app.connectors import scrub
 from app.final_review_panel import enabled, profiles, preference, selected_panel, fingerprint
 from app.final_review_calls import call
+from app.final_review_checkpoints import ReviewCheckpoint
 from app.final_review_evidence import target, collect, validate_report
 from app.final_review_comparison import compare, unique
 from app.model_routing import add_usage
@@ -120,25 +121,46 @@ async def run(store, cid, question, *, client_factory, services_factory, chatgpt
     check()
     services = services_factory(config)
     services.access_check = check
+    checkpoint = None
     try:
+        checkpoint = ReviewCheckpoint.start(store, cid, repo, pull, question, config, check)
         lead = next(profile for profile in panel if profile["id"] == lead_id)
         yield {"event":"model", "mode":"final-review", "route":"Final PR review", "model":lead["ai"]["model"]}
         yield {"event": "tool", "name": "Final review · collect pinned PR evidence", "input": {}}
-        packet = await collect(services, repo, pull, config, check)
+        packet = await collect(services, repo, pull, config, check, store=store, cid=cid)
         yield {"event": "source", "url": services.section("github")["url"].rstrip("/") + f"/repos/{repo}/pulls/{pull}"}
         yield {"event": "tool_done", "name": "Final review · collect pinned PR evidence", "ok": True}
         prompt = json.dumps({"request": scrub(question, config), "evidence": packet}, ensure_ascii=False)
         usage, by_model, results = {"input_tokens": 0, "output_tokens": 0}, {}, []
         semaphore = asyncio.Semaphore(2)
 
+        async def completed_report(role, profile, prompt, system, origin):
+            check()
+            key = checkpoint.key(role, profile, prompt, system) if checkpoint else None
+            if key:
+                text = checkpoint.load(key)
+                if text is not None:
+                    try:
+                        return unique(validate_report(text, packet))
+                    except ValueError:
+                        pass
+            if checkpoint:
+                checkpoint.check_revision()
+            text, tokens = await call(store, profile, prompt, system, client_factory, chatgpt,
+                                      check, origin=origin)
+            add_usage(usage, by_model, profile["ai"]["model"], tokens)
+            result = unique(validate_report(text, packet))
+            if key:
+                checkpoint.save(key, text)
+            return result
+
         async def review(profile):
             async with semaphore:
                 check()
                 result = {"id": profile["id"], "name": profile["name"], "model": profile["ai"]["model"]}
                 try:
-                    text, tokens = await call(store, profile, prompt, REVIEW_SYSTEM, client_factory, chatgpt, check)
-                    add_usage(usage, by_model, profile["ai"]["model"], tokens)
-                    result["report"] = unique(validate_report(text, packet))
+                    result["report"] = await completed_report(
+                        "reviewer", profile, prompt, REVIEW_SYSTEM, "Final PR review")
                 except (ValueError, TimeoutError) as exc:
                     check()
                     # Never store provider bodies or credential-bearing errors.
@@ -178,13 +200,11 @@ async def run(store, cid, question, *, client_factory, services_factory, chatgpt
                                       "independent_reports": valid, "incomplete_reviewers":
                                       [row["name"] for row in results if not row.get("report")]}, ensure_ascii=False)
             try:
-                text, tokens = await call(store, lead, lead_prompt, REVIEW_SYSTEM +
+                report = await completed_report("lead", lead, lead_prompt, REVIEW_SYSTEM +
                     "\nYou are now the lead. Independently check every claim against source. "
                     "Consolidate duplicates, reject unsupported findings, explain meaningful disagreement "
                     "and omissions in gaps. Do not count votes. Do not declare approval or completed validation.",
-                    client_factory, chatgpt, check, origin="Final PR review · lead comparison")
-                add_usage(usage, by_model, lead["ai"]["model"], tokens)
-                report = unique(validate_report(text, packet))
+                    "Final PR review · lead comparison")
                 lead_ok = True
             except Exception:
                 check()
@@ -209,13 +229,19 @@ async def run(store, cid, question, *, client_factory, services_factory, chatgpt
                     "final_review": {"snapshot": packet, "reviewers": results, "lead": lead_id,
                                      "report": report, "lead_completed": lead_ok,
                                      "comparison": comparison}}
+        commit_check = {}
+        if checkpoint:
+            commit_check["before_commit"] = lambda: checkpoint.finish(lead_ok and len(valid) == len(panel))
         store.save_turn(cid, scrub([{"role": "user", "content": question},
-                                   {"role": "assistant", "content": answer}], config), scrub(metadata, config))
+                                   {"role": "assistant", "content": answer}], config),
+                        scrub(metadata, config), **commit_check)
         yield {"event": "text", "delta": answer}
         yield {"event": "done", "final_review": {"reviewers": results, "snapshot_hash": packet["hash"],
                                                 "lead": lead_id, "lead_completed": lead_ok,
                                                 "comparison": comparison},
                **{key: metadata[key] for key in ("mode", "route", "model", "usage", "by_model", "quality", "completion")}}
     finally:
+        if checkpoint:
+            checkpoint.close()
         if callable(getattr(services, "close", None)):
             await services.close()
