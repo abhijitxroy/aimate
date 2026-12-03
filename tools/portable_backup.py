@@ -204,10 +204,28 @@ def export_backup(source, data_dir, output, password):
     # Verify authentication before publishing the file. Never overwrite an older backup.
     if unseal(encrypted, password) != buffer.getvalue():
         raise ValueError("Backup verification failed.")
-    with output.open("xb") as file:
-        file.write(encrypted)
-        file.flush()
-        os.fsync(file.fileno())
+    staged = None
+    try:
+        with tempfile.NamedTemporaryFile(dir=output.parent, prefix=".aimate-export-",
+                                         suffix=".tmp", delete=False) as file:
+            staged = Path(file.name)
+            if file.write(encrypted) != len(encrypted):
+                raise OSError("Backup write was incomplete.")
+            file.flush()
+            os.fsync(file.fileno())
+        # Publish the flushed archive atomically without replacing another file.
+        if os.name == "nt":
+            staged.rename(output)
+            staged = None
+        else:
+            os.link(staged, output)
+    finally:
+        if staged is not None:
+            try:
+                staged.unlink(missing_ok=True)
+            except OSError:
+                # Cleanup must not mask a failure or invalidate a published archive.
+                pass
     return manifest
 
 

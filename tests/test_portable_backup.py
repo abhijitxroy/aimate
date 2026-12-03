@@ -7,6 +7,8 @@ import io
 import os
 from pathlib import Path
 import sqlite3
+import subprocess
+import sys
 import tempfile
 import unittest
 from contextlib import ExitStack, closing
@@ -23,6 +25,61 @@ PASSWORD = "synthetic backup password 123!"
 
 
 class PortableBackupTests(unittest.TestCase):
+    def test_interrupted_export_can_retry_at_the_same_path(self):
+        self.store("")
+        with patch.object(migration, "dpapi", self.device(self.old_device)):
+            with patch.object(migration.os, "fsync", side_effect=KeyboardInterrupt):
+                with self.assertRaises(KeyboardInterrupt):
+                    migration.export_backup(self.source, self.data, self.backup, PASSWORD)
+            self.assertFalse(self.backup.exists())
+            self.assertFalse(list(self.root.glob(".aimate-export-*")))
+            migration.export_backup(self.source, self.data, self.backup, PASSWORD)
+        self.restore()
+        with closing(connect(self.destination / ".data/app.sqlite3", self.keys[""], readonly=True)) as db:
+            self.assertEqual(db.execute("SELECT title FROM conversations").fetchone(), ("Preserve me",))
+
+    def test_abrupt_exit_before_publication_leaves_final_path_free(self):
+        device_key = Fernet.generate_key()
+        self.old_device = Fernet(device_key)
+        self.store("")
+        script = """
+import os, sys
+from pathlib import Path
+from cryptography.fernet import Fernet
+from tools import portable_backup
+
+root, device_key, password = sys.argv[1:]
+root = Path(root)
+cipher = Fernet(device_key.encode())
+portable_backup.dpapi = lambda content, decrypt=False: cipher.decrypt(content) if decrypt else cipher.encrypt(content)
+portable_backup.os.fsync = lambda fd: os._exit(73)
+portable_backup.export_backup(root / "source", root / "source/.data", root / "test.aimate-backup", password)
+"""
+        result = subprocess.run(
+            [sys.executable, "-c", script, str(self.root), device_key.decode(), PASSWORD],
+            cwd=SCRIPT.parents[1], capture_output=True, timeout=30,
+        )
+        self.assertEqual(result.returncode, 73, result.stderr)
+        self.assertFalse(self.backup.exists())
+        self.assertEqual(len(list(self.root.glob(".aimate-export-*"))), 1)
+        self.export()
+        self.restore()
+
+    def test_export_preserves_a_backup_created_during_publication(self):
+        self.store("")
+        fsync = os.fsync
+
+        def publish_first(fd):
+            fsync(fd)
+            self.backup.write_bytes(b"competing backup")
+
+        with (patch.object(migration, "dpapi", self.device(self.old_device)),
+              patch.object(migration.os, "fsync", side_effect=publish_first)):
+            with self.assertRaises(FileExistsError):
+                migration.export_backup(self.source, self.data, self.backup, PASSWORD)
+        self.assertEqual(self.backup.read_bytes(), b"competing backup")
+        self.assertFalse(list(self.root.glob(".aimate-export-*")))
+
     def test_verified_repo_updates_preserve_saved_data_and_reject_tampering(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
