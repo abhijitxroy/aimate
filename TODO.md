@@ -15,6 +15,10 @@ single-process boundary and the handling of already-submitted writes.
 SEC-03 adds optional [Intel OIDC sign-in](docs/intel-signin.md) for existing
 delegated grants. Live validation needs the approved registration and test identities.
 
+REV-02 resumes [pinned Final Review source reads](docs/large-reviews.md#final-review-source-recovery)
+and [completed model calls](docs/large-reviews.md#reviewer-and-lead-recovery)
+after interruption. Live large-PR and provider validation remain open.
+
 Current recheck on **27 November 2026**: the live To-do list contains
 **105 completed and 50 open** tasks. The original audited app list has 32 completed
 and 12 open records; the live total also includes later requests and legacy

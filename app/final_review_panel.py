@@ -33,13 +33,11 @@ def fingerprint(ai):
 
 
 def profiles(store):
-    install(store)
     return {row["id"]: json.loads(store.cipher.decrypt(row["encrypted"].encode()))
             for row in store.rows("SELECT * FROM final_review_profiles")}
 
 
 def preference(store):
-    install(store)
     rows = store.rows("SELECT encrypted FROM final_review_preferences WHERE id=1")
     return json.loads(store.cipher.decrypt(rows[0]["encrypted"].encode())) if rows else None
 
