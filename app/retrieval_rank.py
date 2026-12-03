@@ -27,6 +27,12 @@ def terms(query):
                              if word not in STOP))[:12]
 
 
+def lookup_identifiers(query):
+    """A direct reference lookup has no descriptive terms beyond its identifiers."""
+    remainder = SHA.sub(" ", ISSUE.sub(" ", PR.sub(" ", query)))
+    return set() if terms(remainder) else identifiers(query)
+
+
 def score(query, text, title=""):
     wanted = terms(query)
     ids = identifiers(query)

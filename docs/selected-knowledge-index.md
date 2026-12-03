@@ -11,8 +11,13 @@ the existing source paging tools. Stored text is encrypted with the workspace
 Fernet key in `.data/knowledge-index.fernet`. The portable encrypted backup includes
 this file; a fresh backup is still needed to migrate newly indexed records.
 
-Search ranks exact identifiers, titles/aliases and text. Retired/obsolete records
-are excluded from normal suggestions. Reads return pinned commit, content hash,
+Search ranks exact identifiers, titles, aliases, tags and text. Direct issue,
+PR and commit lookups require a matching identifier and return no matches for
+similar prefixes alone. Descriptive questions still use keyword ranking.
+Retired and obsolete records are excluded from normal suggestions, including
+older index entries whose front matter was truncated at an inline `---`.
+Reads require the exact connected Git root to verify current HEAD.
+Reads return pinned commit, content hash,
 declared status/date, indexed time, current HEAD and changed-source indication.
 Each turn tracks page ranges, so jumping to the final page is not a full read.
 Reindexing gives a changed commit a new ID; it cannot silently replace a requested

@@ -174,6 +174,12 @@ defaults, test each phase and give short progress updates.”
   GPT-6.2 Sol / GPT-6.1 Sol access using Settings → AI → Save & test before
   marking live validation complete. See [setup](docs/bedrock-gpt.md).
 
+## Selected knowledge · SRCH-04
+
+[Selected knowledge](docs/selected-knowledge-index.md) now requires exact
+matches for direct identifiers and verifies freshness at the connected Git
+root. Matched live answer ranking and wider corpus validation remain open.
+
 ## Completed — formatting and organization
 
 - [x] Theme-aware syntax colors for code, JSON and YAML; exact-text copying.

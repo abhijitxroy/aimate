@@ -75,6 +75,42 @@ class IndexTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.index.read("read_project_knowledge", {"id": old})
 
+    def test_pinned_read_rejects_parent_repository_head_for_removed_git_root(self):
+        self.prepare()
+        ident = self.index.load()[0]["id"]
+        self.git("-C", "..", "init")
+        self.git("-C", "..", "-c", "user.email=fixture@example.test", "-c", "user.name=Fixture",
+                 "-c", "commit.gpgsign=false", "commit", "--allow-empty", "-m", "enclosing fixture")
+        git_metadata = self.root / ".git"
+        withheld = self.root / ".git-withheld"
+        self.assertEqual(git_metadata.resolve().parent, self.root.resolve())
+        self.assertEqual(withheld.resolve().parent, self.root.resolve())
+        git_metadata.rename(withheld)
+        with self.assertRaisesRegex(ValueError, "repository root"):
+            self.index.read("read_project_knowledge", {"id": ident})
+
+    def test_direct_references_match_exactly_and_ignore_retired_sources(self):
+        documents = {
+            "runbook.md": "---\ntitle: Registry delivery\ntags: [upload recovery]\n---\nACME-417 failed. See PR #17.",
+            "other.md": "ACME-4170 passed validation. See PR #170.",
+            "retired.md": "---\ntitle: ACME-417 --- Old runbook\nstatus: retired\n---\nOld instructions.",
+        }
+        for path, text in documents.items():
+            (self.root / path).write_text(text, encoding="utf-8")
+        self.git("add", *documents)
+        self.git("-c", "commit.gpgsign=false", "commit", "-m", "exact lookup fixtures")
+        self.index.index({"source": "project", "paths": list(documents)})
+        rows = self.index.load()
+        next(row for row in rows if row["path"] == "retired.md").update(title="ACME-417", status="unknown")
+        self.index.save(rows)
+        cases = (("Find ACME-417", ["runbook.md"]), ("ACME-4170", ["other.md"]),
+                 ("ACME-41", []), ("Check PR #17", ["runbook.md"]), ("PR #170", ["other.md"]),
+                 ("upload recovery", ["runbook.md"]))
+        for query, expected in cases:
+            with self.subTest(query=query):
+                matches = self.index.read("search_project_knowledge", {"query": query})["matches"]
+                self.assertEqual([match["path"] for match in matches], expected)
+
     def test_path_limits_atomic_failure_and_source_revocation(self):
         self.prepare()
         before = self.index.path().read_bytes()

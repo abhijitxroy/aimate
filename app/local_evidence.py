@@ -77,6 +77,15 @@ def roots(values):
     return prepared
 
 
+def require_git_root(root, env):
+    top = subprocess.run(["git", "--no-pager", "-c", "core.fsmonitor=false",
+        "-C", str(root), "rev-parse", "--show-toplevel"], stdout=subprocess.PIPE,
+        stderr=subprocess.DEVNULL, env=env, timeout=5, cwd=root,
+        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    if top.returncode or Path(top.stdout.decode("utf-8", errors="replace").strip()).resolve() != root:
+        raise ValueError("Git operations require the repository root, not a subfolder or parent repository.")
+
+
 class LocalEvidence:
     def __init__(self, config, access_check=None, current_roots=None):
         self.config, self.access_check, self.current_roots = config, access_check, current_roots
@@ -144,12 +153,7 @@ class LocalEvidence:
                     env.pop(name)
             env["GIT_OPTIONAL_LOCKS"] = "0"
             env["GIT_NO_LAZY_FETCH"] = "1"
-            top = subprocess.run(["git", "--no-pager", "-c", "core.fsmonitor=false",
-                "-C", str(root), "rev-parse", "--show-toplevel"], stdout=subprocess.PIPE,
-                stderr=subprocess.DEVNULL, env=env, timeout=5, cwd=root,
-                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
-            if top.returncode or Path(top.stdout.decode("utf-8", errors="replace").strip()).resolve() != root:
-                raise ValueError("Git operations require the repository root, not a subfolder or parent repository.")
+            require_git_root(root, env)
             import tempfile
             with tempfile.TemporaryFile() as output:
                 proc = subprocess.Popen(["git", "--no-pager", "-c", "core.fsmonitor=false",
