@@ -103,6 +103,121 @@ class BedrockGPTTests(unittest.TestCase):
         self.assertEqual(json.loads(row["tokens"])["cache_read_input_tokens"], 4)
         self.assertNotIn("synthetic-bedrock-token", json.dumps(events))
 
+    def test_nonstreaming_terminal_usage_is_retained_before_propagating_failure(self):
+        from app.final_review_calls import call
+
+        for status, incoming in (
+            ("completed", {"input_tokens": 12, "output_tokens": 3, "input_tokens_details": {"cached_tokens": 4}}),
+            ("incomplete", {"input_tokens": 12, "output_tokens": 3, "input_tokens_details": {"cached_tokens": 4}}),
+            ("incomplete", {"output_tokens": 0}),
+            ("failed", {"input_tokens": 12, "output_tokens": 3}),
+            ("failed", None),
+        ):
+            with self.subTest(status=status, incoming=incoming):
+                wire = []
+                def handler(request):
+                    wire.append(request)
+                    return httpx.Response(200, json={"status": status, "usage": incoming,
+                        "output": [{"type": "message", "content": [{"type": "output_text", "text": "fixture report"}]}]})
+                operation = call(self.store, {"ai": self.config["ai"]}, "fixture", "read only",
+                    lambda cfg: Connection(cfg, transport=httpx.MockTransport(handler)), None, lambda: None)
+                before = len(self.store.rows("SELECT id FROM usage_events"))
+                if status == "completed":
+                    self.assertEqual(asyncio.run(operation)[0], "fixture report")
+                else:
+                    with self.assertRaisesRegex(ValueError, "did not complete"):
+                        asyncio.run(operation)
+                self.assertEqual(len(wire), 1)
+                rows = self.store.rows("SELECT tokens FROM usage_events ORDER BY created")
+                self.assertEqual(len(rows), before + int(incoming is not None))
+                if incoming is None:
+                    self.assertEqual(self.store.rows("SELECT status FROM usage_calls ORDER BY created DESC LIMIT 1")[0]["status"],
+                                     "failed / usage unavailable")
+                else:
+                    tokens = json.loads(rows[-1]["tokens"])
+                    self.assertEqual(tokens["output_tokens"], incoming["output_tokens"])
+                    if "input_tokens" not in incoming:
+                        self.assertNotIn("input_tokens", tokens)
+
+    def test_stream_failures_never_save_and_first_terminal_is_counted_once(self):
+        for status, incoming in (("incomplete", {"output_tokens": 3}),
+                                  ("failed", {"input_tokens": 12}), ("failed", None),
+                                  ("completed", {"input_tokens": 12, "output_tokens": 3})):
+            with self.subTest(status=status, incoming=incoming):
+                result = {"status": status, "usage": incoming,
+                          "output": [{"type": "message", "content": [{"type": "output_text", "text": "fixture"}]}]}
+                def handler(_):
+                    frame = {"type": "response." + status, "response": result}
+                    duplicate = {"type": "response.completed", "response": {"usage": {"output_tokens": 999}}}
+                    events = ({"type": "response.output_text.delta", "delta": "fixture"}, frame, duplicate)
+                    return httpx.Response(200, text="".join("data: " + json.dumps(event) + "\n\n" for event in events))
+                self.transport = httpx.MockTransport(handler)
+                before = len(self.store.rows("SELECT id FROM usage_events"))
+                if status == "completed":
+                    cid, events = self.turn()
+                    self.assertEqual(events[-1]["event"], "done")
+                    self.assertTrue(self.store.history(cid))
+                else:
+                    turns = len(self.store.rows("SELECT id FROM turns"))
+                    with self.assertRaisesRegex(ValueError, "did not complete"):
+                        self.turn()
+                    self.assertEqual(len(self.store.rows("SELECT id FROM turns")), turns)
+                rows = self.store.rows("SELECT tokens FROM usage_events ORDER BY created")
+                self.assertEqual(len(rows), before + int(incoming is not None))
+                if incoming:
+                    self.assertNotEqual(json.loads(rows[-1]["tokens"]).get("output_tokens"), 999)
+
+    def test_stream_retains_progress_usage_on_disconnect_timeout_and_cancellation(self):
+        from app.chatgpt import response_events
+        from app.usage_meter import responses
+
+        for failure in ("disconnect", "timeout", "cancel"):
+            with self.subTest(failure=failure):
+                delivered = asyncio.Event()
+                closed = []
+                class Stream(httpx.AsyncByteStream):
+                    async def __aiter__(inner):
+                        event = {"type": "response.in_progress", "response": {"usage": {"input_tokens": 34}}}
+                        yield ("data: " + json.dumps(event) + "\n\n").encode()
+                        if failure == "disconnect":
+                            raise httpx.ReadError("fixture disconnect")
+                        await asyncio.Event().wait()
+
+                    async def aclose(inner):
+                        closed.append(True)
+
+                async def run():
+                    transport = httpx.MockTransport(lambda _: httpx.Response(200, stream=Stream()))
+                    connection = Connection(self.config, transport=transport)
+                    async def consume():
+                        async for event in responses(self.store, self.config, "fixture", response_events, connection,
+                                                     {"model": DEFAULT_MODEL}):
+                            if event["type"] == "response.in_progress":
+                                delivered.set()
+                    if failure == "disconnect":
+                        with self.assertRaises(httpx.ReadError):
+                            await consume()
+                    elif failure == "cancel":
+                        task = asyncio.create_task(consume())
+                        await delivered.wait()
+                        task.cancel()
+                        with self.assertRaises(asyncio.CancelledError):
+                            await task
+                    else:
+                        with self.assertRaises(TimeoutError):
+                            async with asyncio.timeout(None) as deadline:
+                                async def interrupt_after_delivery():
+                                    await delivered.wait()
+                                    deadline.reschedule(asyncio.get_running_loop().time())
+                                asyncio.create_task(interrupt_after_delivery())
+                                await consume()
+
+                asyncio.run(run())
+                self.assertEqual(closed, [True])
+                tokens = json.loads(self.store.rows("SELECT tokens FROM usage_events ORDER BY created DESC LIMIT 1")[0]["tokens"])
+                self.assertEqual(tokens["input_tokens"], 34)
+                self.assertNotIn("output_tokens", tokens)
+
     def test_read_tool_returns_evidence_to_the_same_bedrock_loop(self):
         self.mode = "read"
         _, events = self.turn()

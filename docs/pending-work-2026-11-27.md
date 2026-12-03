@@ -64,6 +64,10 @@ Next implementation order: P0 investigation/context and complete source coverage
 
 ### Batch 04 billing evidence
 
+The GPT via Bedrock terminal-usage follow-up retains reported counters on failed or incomplete
+responses and observed progress on recoverable stream interruption. Failed responses stay failed.
+Fixtured request, timeout and cancellation checks are local. Live AWS counters and billing remain open.
+
 BILL-01 records verified provider counters without padding missing fields with
 zero. Estimates and invoice differences remain unavailable where usage cannot
 support them. Reconciliation against an authorized TokenGen account and region
