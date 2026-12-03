@@ -823,7 +823,7 @@ async def _run_chatgpt_turn(store, cid, question, connection, services_factory, 
         if text:
             blocks.append({"type": "text", "text": text.strip()})
         saved.append({"role": "assistant", "content": blocks})
-        clarification = clarification_request(scrub(calls, config), responses=True)
+        clarification = None if output_limited(result) else clarification_request(scrub(calls, config), responses=True)
         if clarification:
             if access_check:
                 access_check()

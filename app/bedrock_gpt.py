@@ -9,6 +9,9 @@ from types import SimpleNamespace
 
 import httpx
 
+from app.output_continuation import normalize_event, output_limited
+from app.usage_meter import UnfinishedResponse
+
 PROVIDER = "bedrock-openai"
 DEFAULT_MODEL = "us.openai.gpt-6.2-sol"
 REGION = "us-east-2"
@@ -124,7 +127,7 @@ class Connection:
             async with client.stream("POST", self.url, json=self.prepare(payload),
                                      headers={"Authorization": "Bearer " + token}) as response:
                 self.check_status(response)
-                data, size, completed = [], 0, False
+                data, size = [], 0
                 async for line in response.aiter_lines():
                     self.token(expected_account)
                     size += len(line)
@@ -138,16 +141,25 @@ class Connection:
                         if raw == "[DONE]":
                             continue
                         event = json.loads(raw)
-                        from app.output_continuation import normalize_event
                         event = normalize_event(event)
                         kind = event.get("type")
                         if kind in {"error", "response.failed", "response.incomplete"}:
-                            raise ValueError("Bedrock GPT did not complete this answer. Check model access and service status.")
+                            result = event.get("response")
+                            usage = result.get("usage") if isinstance(result, dict) else None
+                            raise UnfinishedResponse(
+                                "Bedrock GPT did not complete this answer. Check model access and service status.", usage)
                         if kind == "response.completed":
-                            completed = True
+                            result = event.get("response")
+                            if not isinstance(result, dict) or result.get("status", "completed") != "completed":
+                                if not output_limited(result):
+                                    usage = result.get("usage") if isinstance(result, dict) else None
+                                    raise UnfinishedResponse("Bedrock GPT did not complete this answer.", usage)
+                            yield event
+                            # The first terminal event closes this request. Do
+                            # not process a duplicate or conflicting terminal.
+                            return
                         yield event
-                if not completed:
-                    raise ValueError("Bedrock GPT stream stopped before completion; this answer was not saved.")
+                raise ValueError("Bedrock GPT stream stopped before completion; this answer was not saved.")
 
     async def create(self, model, max_tokens, messages, **kwargs):
         # Connection tests use the same metering wrapper as existing API providers.
@@ -166,12 +178,13 @@ class Connection:
                 self.token()
                 result = json.loads(content)
         if result.get("status") != "completed":
-            raise ValueError("Bedrock GPT did not complete the connection test.")
+            raise UnfinishedResponse("Bedrock GPT did not complete this response.", result.get("usage"))
         text = "".join(part.get("text", "") for item in result.get("output", [])
                        if item.get("type") == "message" for part in item.get("content", [])
                        if part.get("type") == "output_text")
         if not text:
-            raise ValueError("Bedrock GPT returned no text. Check the profile and output limit.")
+            raise UnfinishedResponse("Bedrock GPT returned no text. Check the profile and output limit.",
+                                     result.get("usage"))
         return SimpleNamespace(model=result.get("model") or model,
                                usage=result.get("usage"),
                                content=[SimpleNamespace(type="text", text=text)])

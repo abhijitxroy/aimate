@@ -3,7 +3,15 @@ import time
 import secrets
 from types import SimpleNamespace
 from app.usage import record, enforce_budget
-from app.usage_fields import raw
+from app.usage_fields import counter, raw
+
+
+class UnfinishedResponse(ValueError):
+    """A provider terminal error with optional metering data, no response text."""
+
+    def __init__(self, message, usage=None):
+        super().__init__(message)
+        self.usage = raw(usage)
 
 
 class Call:
@@ -66,6 +74,8 @@ class Call:
                        ("reported" if self.reported else "usage unavailable", model, self.ident))
 
     def __exit__(self, kind, value, traceback):
+        if isinstance(value, UnfinishedResponse) and value.usage and not self.reported:
+            self.complete({"usage": value.usage})
         if kind and not self.reported:
             self.store.execute("UPDATE usage_calls SET status='failed / usage unavailable' WHERE id=? AND status!='reported'", (self.ident,))
 
@@ -124,7 +134,27 @@ class MeteredStream:
 
 async def responses(store, config, origin, source, connection, payload, **kwargs):
     with Call(store, config, payload["model"], origin) as call:
-        async for event in source(connection, payload, **kwargs):
-            if event["type"] == "response.completed":
-                call.complete(event["response"])
-            yield event
+        retain_progress = config.get("ai", {}).get("provider") == "bedrock-openai"
+        observed = None
+        try:
+            async for event in source(connection, payload, **kwargs):
+                kind, response = event["type"], event.get("response")
+                if kind == "response.completed":
+                    call.complete(response)
+                    if observed is not None and not call.reported:
+                        call.complete(observed)
+                elif retain_progress and kind in {"response.created", "response.in_progress"} and isinstance(response, dict):
+                    incoming = raw(response.get("usage"))
+                    details = incoming.get("input_tokens_details")
+                    if (any(counter(incoming.get(key)) for key in ("input_tokens", "output_tokens"))
+                            or isinstance(details, dict) and counter(details.get("cached_tokens"))):
+                        observed = {"usage": incoming, "model": payload["model"]}
+                yield event
+        except BaseException as exc:
+            # A terminal error's counters supersede a progress snapshot. If
+            # no terminal usage was supplied, keep the last full wire snapshot.
+            if isinstance(exc, UnfinishedResponse) and exc.usage:
+                call.complete({"usage": exc.usage})
+            if observed is not None and not call.reported:
+                call.complete(observed)
+            raise
