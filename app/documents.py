@@ -181,13 +181,15 @@ def save(store, cid, documents):
         ident=hashlib.sha256((cid+"\0"+name+"\0"+text).encode()).hexdigest()[:32]
         prepared.append((ident,item))
         manifest.append({"id":ident,"name":name,"characters":len(text),"notice":item["notice"],"excerpt":text[:1000]})
-    for ident,item in prepared:
-        if store.config().get("_private"):
-            store.documents[ident]=item["text"]
-        else:
-            encrypted=store.cipher.encrypt(item["text"].encode()).decode()
-            store.execute("INSERT OR IGNORE INTO documents VALUES (?,?,?,?,?,?,?)",
-                          (ident,cid,item["name"],item["size"],item["kind"],encrypted,time.time()))
+    if store.config().get("_private"):
+        store.documents.update((ident, item["text"]) for ident, item in prepared)
+    elif prepared:
+        with store.lock, store.db:
+            store.db.executemany("INSERT INTO documents VALUES (?,?,?,?,?,?,?) ON CONFLICT(id) DO NOTHING", (
+                (ident, cid, item["name"], item["size"], item["kind"],
+                 store.cipher.encrypt(item["text"].encode()).decode(), time.time())
+                for ident, item in prepared
+            ))
     return manifest
 
 

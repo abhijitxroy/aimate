@@ -147,6 +147,10 @@ Ask the user only for credentials/sign-in, required infrastructure access, or
 decisions that change privacy or public exposure. Do not put secrets in this file.
 No deployment destination or external spending is authorized by this to-do alone.
 
+CHAT-02 request admission now checks the body and reply slot before writing
+attachments. Configurable chat limits and reply regeneration have separate
+implementation and verification work.
+
 ## Planning estimates
 
 AI-assisted engineering estimate, including testing: Phase 1 about 1–3 working
