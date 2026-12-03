@@ -1,5 +1,9 @@
 # AiMate — next work on the new laptop
 
+SEC-02 stages and flushes encrypted exports before publishing the final archive
+name. See [migration and retry behavior](docs/laptop-migration.md).
+Physical-device restore and PowerShell wrapper validation remain open.
+
 SRCH-02 adds [durable Jenkins log and sampled report checkpoints](docs/investigation-workspace.md#durable-jenkins-evidence).
 Loopback and process-restart tests cover recovery. Live controller and
 physical-device validation remain open.

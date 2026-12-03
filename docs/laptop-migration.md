@@ -31,6 +31,11 @@ To choose another new folder: `.\Restore-AiMate.ps1 -Destination 'D:\AiMate'`.
 With multiple backups: `.\Restore-AiMate.ps1 -Backup '.\AiMate-20261123-120000.aimate-backup'`.
 Existing destination folders are never overwritten.
 
+Export flushes the encrypted archive before publishing its final filename.
+If the process is terminated before publication, retry with the same filename.
+An abrupt stop can leave an encrypted `.aimate-export-*.tmp` file beside the
+selected destination. It can be removed once the export is no longer running.
+
 On Windows, a reader can temporarily prevent the verified staging folder from
 being renamed. Restore retries that final step for up to 0.9 seconds of waiting
 and stops if a destination appears. A persistent lock or access failure still
