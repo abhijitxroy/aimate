@@ -1,8 +1,10 @@
 """CHAT-02 admission and durable alternative-reply regression tests."""
 import asyncio
+from contextlib import asynccontextmanager
 import json
 import tempfile
 import unittest
+from types import SimpleNamespace
 from unittest.mock import patch
 
 import httpx
@@ -159,6 +161,78 @@ class ChatPolicyTests(unittest.TestCase):
                 self.assertEqual(set(json.loads(rows[0]["metadata"])["regenerations"]), {"b" * 32, "d" * 32})
 
         asyncio.run(exercise())
+
+    def test_saved_chat_mutation_and_regeneration_share_the_dispatch_lock(self):
+        from app.reply_regeneration import Regeneration
+
+        dispatches = []
+
+        class Provider:
+            def __init__(self, config):
+                self.messages = self
+
+            @asynccontextmanager
+            async def stream(self, **payload):
+                dispatches.append(payload["messages"][-1]["content"])
+
+                async def text():
+                    yield "Alternative"
+
+                async def final():
+                    from anthropic.types import TextBlock
+                    return SimpleNamespace(content=[TextBlock(type="text", text="Alternative")],
+                                           usage={"input_tokens": 2, "output_tokens": 1})
+
+                yield SimpleNamespace(text_stream=text(), get_final_message=final)
+
+            async def close(self):
+                pass
+
+        second_store = Store(self.directory.name)
+        self.addCleanup(second_store.db.close)
+        self.store.save_config({"ai": {"provider": "anthropic", "model": "fixture"}})
+        with TestClient(create_app(self.store, client_factory=Provider, services_factory=lambda _: None,
+                                   demo=False)) as replay_client, \
+                TestClient(create_app(second_store, demo=False)) as mutation_client:
+            self.csrf(replay_client)
+            self.csrf(mutation_client)
+            claim = Regeneration.claim
+
+            for operation in ("delete", "edit"):
+                for replay_wins in (False, True):
+                    with self.subTest(operation=operation, replay_wins=replay_wins):
+                        self.cid = self.store.new_conversation()
+                        self.save_replayable_text_turn("Original prompt", "Original answer")
+                        turn_id = self.store.rows("SELECT id FROM turns WHERE conversation=?", (self.cid,))[0]["id"]
+                        path = f"/api/conversations/{self.cid}"
+                        dispatches.clear()
+
+                        def mutate():
+                            if operation == "delete":
+                                return mutation_client.delete(path)
+                            return mutation_client.post(f"{path}/edit", json={"turn_id": turn_id, "question": "Edited"})
+
+                        def arrange_order(regeneration):
+                            # The immutable input has already been loaded. Pause at
+                            # the claim boundary, before any provider dispatch.
+                            if replay_wins:
+                                claim(regeneration)
+                            result = mutate()
+                            self.assertEqual(result.status_code, 409 if replay_wins else 200)
+                            self.assertEqual(dispatches, [])
+                            if not replay_wins:
+                                claim(regeneration)
+
+                        with patch.object(Regeneration, "claim", arrange_order):
+                            response = replay_client.post("/api/chat", json={"conversation": self.cid,
+                                "regeneration": {"turn_id": turn_id, "id": "a" * 32}, "model_mode": "standard"})
+                        if replay_wins:
+                            self.assertIn('"event": "done"', response.text)
+                            self.assertEqual(dispatches, ["Original prompt"])
+                            self.assertEqual(mutate().status_code, 200)
+                        else:
+                            self.assertEqual(response.status_code, 409)
+                            self.assertEqual(dispatches, [])
 
     def test_replay_attachment_preflight_and_literal_prompt_limit(self):
         from app.documents import MANIFEST_PREFIX, save

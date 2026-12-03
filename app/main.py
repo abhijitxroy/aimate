@@ -29,6 +29,7 @@ from app.access import authorize, capabilities, permits_operation, change_role, 
 from app.intel_signin import CALLBACK as INTEL_CALLBACK, DELEGATED_ROLES, IntelSignIn
 
 from app import chat_limits as chat_policy, reply_regeneration
+from app.conversation_lifecycle import hold as hold_conversation
 
 CHAT_BODY_LIMIT = chat_policy.DEFAULTS["body_bytes"]
 
@@ -923,11 +924,11 @@ def create_app(store=None, services_factory=Services, client_factory=ai_client, 
             chat_locks.pop(cid,None)
             return {"deleted":cid}
         async with config_lock:
-            store.require_conversation(cid)
-            if (chat_locks.get(cid) and chat_locks[cid].locked()) or store.rows(
-                    "SELECT id FROM actions WHERE conversation=? AND status='executing'", (cid,)):
-                raise HTTPException(409, "Wait until the current answer or action finishes before deleting.")
-            with store.lock, store.db:
+            with hold_conversation(store, cid), store.lock, store.db:
+                store.require_conversation(cid)
+                if (chat_locks.get(cid) and chat_locks[cid].locked()) or store.rows(
+                        "SELECT id FROM actions WHERE conversation=? AND status='executing'", (cid,)):
+                    raise HTTPException(409, "Wait until the current answer or action finishes before deleting.")
                 store.db.execute("DELETE FROM turn_usage WHERE turn IN (SELECT id FROM turns WHERE conversation=?)", (cid,))
                 store.db.execute("DELETE FROM attachment_previews WHERE turn IN (SELECT id FROM turns WHERE conversation=?)", (cid,))
                 store.db.execute("DELETE FROM turns WHERE conversation=?", (cid,))
@@ -973,11 +974,11 @@ def create_app(store=None, services_factory=Services, client_factory=ai_client, 
                 raise HTTPException(404, "Message not found in this conversation")
             private.turns = private.turns[:selected]
             return {"id": cid}
-        selected = store.rows("SELECT id,created FROM turns WHERE conversation=? AND id=?", (cid, turn_id))
-        if not selected:
-            raise HTTPException(404, "Message not found in this conversation")
         # Keep the chat identity and preserve superseded context without branching.
-        with store.lock, store.db:
+        with hold_conversation(store, cid), store.lock, store.db:
+            selected = store.rows("SELECT id,created FROM turns WHERE conversation=? AND id=?", (cid, turn_id))
+            if not selected:
+                raise HTTPException(404, "Message not found in this conversation")
             if store.db.execute("SELECT id FROM actions WHERE conversation=? AND status='executing'", (cid,)).fetchone():
                 raise HTTPException(409, "Wait until the current action finishes before editing")
             replaced = [dict(row) for row in store.db.execute(

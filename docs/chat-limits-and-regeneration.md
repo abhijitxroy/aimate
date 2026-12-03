@@ -41,4 +41,7 @@ and encrypted image data with the original turn. Missing or changed input
 stops regeneration before calling AI. Older turns without a verifiable input binding must be resubmitted with
 their original question and any files. Set `AIMATE_REPLY_REGENERATION_ENABLED=0` to hide the action without losing
 saved alternatives. Cross-process regeneration uses the same local workspace
-filesystem; shared multi-host workers are outside the verified setup.
+filesystem. A saved chat can be edited or deleted only when it has no active
+regeneration. If either change completes before regeneration claims the chat,
+the stale attempt stops before calling AI. Shared multi-host workers are outside
+the verified setup.

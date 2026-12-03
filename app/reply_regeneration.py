@@ -1,6 +1,6 @@
 """Generate a separate, read-only answer using a saved turn as its input."""
 import base64
-import errno
+from contextlib import ExitStack
 import hashlib
 import json
 import os
@@ -11,6 +11,7 @@ from cryptography.fernet import InvalidToken
 from fastapi import HTTPException
 
 from app.connectors import scrub
+from app.conversation_lifecycle import hold
 from app.documents import MANIFEST_PREFIX
 from app.history_budget import readable_messages
 
@@ -71,7 +72,7 @@ class Regeneration:
         messages = json.loads(row["messages"])
         metadata = json.loads(row["metadata"]) if row["metadata"] else {}
         self.original_messages = row["messages"]
-        self.lock_file = None
+        self.lifecycle = ExitStack()
         if metadata.get("mode") == "final-review" or metadata.get("final_review"):
             raise HTTPException(409, "Use Final Review to run the reviewer panel again.")
         visible = readable_messages(messages)
@@ -144,26 +145,11 @@ class Regeneration:
             return True
 
     def claim(self):
-        directory = self.store.directory / "reply-regeneration-locks"
-        directory.mkdir(exist_ok=True)
-        self.lock_file = (directory / self.cid).open("a+b")
-        self.lock_file.seek(0)
-        try:
-            if os.name == "nt":
-                import msvcrt
-                msvcrt.locking(self.lock_file.fileno(), msvcrt.LK_NBLCK, 1)
-            else:
-                import fcntl
-                fcntl.flock(self.lock_file.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except OSError as exc:
-            if exc.errno not in {errno.EACCES, errno.EAGAIN, errno.EDEADLK}:
-                raise
-            raise HTTPException(409, "A reply is already regenerating in this chat.") from None
+        self.lifecycle.enter_context(hold(self.store, self.cid))
         self.update({"status": "interrupted", "created": time.time()}, claim=True)
 
     def close(self):
-        if self.lock_file is not None:
-            self.lock_file.close()
+        self.lifecycle.close()
 
     def config(self):
         return {**self.store.config(), "allow_writes": False, "_regeneration": True}
