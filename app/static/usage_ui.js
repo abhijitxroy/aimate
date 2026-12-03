@@ -1,7 +1,7 @@
 /* Usage controls kept separate from conversation streaming. */
 let usageReport = null;
 const tokenTotal = row => row.input_tokens + row.output_tokens + row.cache_read_input_tokens + row.cache_creation_input_tokens;
-const usd = value => new Intl.NumberFormat(undefined,{style:"currency",currency:"USD",maximumFractionDigits:4}).format(value);
+const usd = value => value == null ? "Unavailable" : new Intl.NumberFormat(undefined,{style:"currency",currency:"USD",maximumFractionDigits:4}).format(value);
 const numberLabel = value => value.toLocaleString();
 async function loadUsage() {
   try {
@@ -9,7 +9,7 @@ async function loadUsage() {
     usageReport = await api(`/api/usage?days=${$("#usageDays").value}&offset=${-new Date().getTimezoneOffset()}`);
     const totals = usageReport.totals, summary = $("#usageSummary"); summary.replaceChildren();
     const cards = [["Reported tokens",numberLabel(tokenTotal(totals))],["Usage entries",numberLabel(totals.requests)],
-      ["Estimated cost", totals.requests && !totals.unpriced_requests ? usd(totals.estimated_usd) : totals.requests > totals.unpriced_requests ? usd(totals.estimated_usd) + " + unpriced" : "Rates not set"]];
+      ["Estimated cost", totals.estimated_usd == null || !totals.requests ? "Unavailable" : usd(totals.estimated_usd) + (totals.unpriced_requests || totals.missing_usage_calls ? " · known usage only" : "")]];
     for (const [label,value] of cards) {
       const card = element("div"); card.append(element("small","",label),element("strong","",value)); summary.append(card);
     }
@@ -33,7 +33,7 @@ async function loadUsage() {
     const monthly = usageReport.monthly, billing = $("#usageBilling");
     billing.replaceChildren(element("h3","",`${monthly.month} · UTC`),
       element("p", monthly.exceeded ? "error" : "hint",
-        `${usd(monthly.estimated_usd)} estimated${monthly.budget.monthly_usd ? " / " + usd(monthly.budget.monthly_usd) + " budget" : ""}${monthly.exceeded ? " · Budget reached" : ""}`));
+        `Estimate ${usd(monthly.estimated_usd)}${monthly.estimated_usd != null && (monthly.unpriced_requests || monthly.missing_usage_calls) ? " · known usage only" : ""}${monthly.budget.monthly_usd ? " / " + usd(monthly.budget.monthly_usd) + " budget" : ""}${monthly.exceeded ? " · Budget reached" : ""}`));
     for (const row of usageReport.calls) billing.append(element("p","hint",`${row.origin} · ${row.status}: ${row.count}`));
     for (const row of usageReport.bill_comparisons) billing.append(element("p","hint",`${row.month} · ${row.model}: billed ${usd(row.amount)}, estimated ${usd(row.estimated_usd)}, difference ${usd(row.difference_usd)}`));
     $("#usageBudget").value = monthly.budget.monthly_usd;
@@ -47,7 +47,7 @@ function renderUsageChart() {
   const chart = $("#usageChart"); chart.replaceChildren();
   const cost = $("#usageMetric").value === "cost";
   if (cost && usageReport.totals.unpriced_requests === usageReport.totals.requests) {
-    chart.append(element("p","hint","Add model rates to show cost estimates.")); return;
+    chart.append(element("p","hint","No cost estimates are available for this period.")); return;
   }
   const rows = [];
   for (let i=usageReport.days-1;i>=0;i--) {
@@ -60,7 +60,7 @@ function renderUsageChart() {
   for (const row of rows) {
     const column = element("div","usage-column"), bar = element("i");
     const value = cost ? row.estimated_usd : tokenTotal(row);
-    bar.style.height = Math.max(1,value/maximum*130)+"px";
+    bar.style.height = value == null ? "0px" : Math.max(1,value/maximum*130)+"px";
     column.title = row.date + ": " + (cost ? usd(value) + (row.unpriced_requests ? " · includes unpriced requests" : "") : numberLabel(value)+" tokens");
     column.append(bar,element("small","",row.date.slice(5))); chart.append(column);
   }

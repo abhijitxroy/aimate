@@ -50,7 +50,9 @@ class MeterTests(unittest.TestCase):
         reconcile(self.store,{"month":current,"model":"fixture","amount":4})
         data=monthly(self.store)
         self.assertEqual(len(data["invoices"]),1)
-        self.assertEqual(data["invoices"][0]["difference_usd"],2)
+        self.assertEqual(data["invoices"][0]["estimated_usd"],2)
+        self.assertIsNone(data["invoices"][0]["difference_usd"])
+        self.assertEqual(data["missing_usage_calls"], 1)
         for body in ({"monthly_usd":float("nan"),"mode":"stop"},{"monthly_usd":1,"mode":"other"}):
             with self.assertRaises(ValueError): save_budget(self.store,body)
         with self.assertRaises(ValueError): reconcile(self.store,{"month":"2026-13","model":"x","amount":1})
@@ -73,9 +75,38 @@ class MeterTests(unittest.TestCase):
     def test_past_invoice_is_visible_without_changing_current_month_budget(self):
         self.store.execute("INSERT INTO usage_events VALUES (?,?,?,?,?,?)",
             ("past",dt.datetime(2020,1,12,tzinfo=dt.timezone.utc).timestamp(),"bedrock","fixture",
-             json.dumps({"input_tokens":1000000}),"Historical fixture"))
+             json.dumps({"input_tokens":1000000,"output_tokens":100}),"Historical fixture"))
         reconcile(self.store,{"month":"2020-01","model":"fixture","amount":5})
         data=report(self.store)
         self.assertEqual(data["monthly"]["estimated_usd"],0)
-        self.assertEqual(data["bill_comparisons"][0]["estimated_usd"],2)
-        self.assertEqual(data["bill_comparisons"][0]["difference_usd"],3)
+        self.assertAlmostEqual(data["bill_comparisons"][0]["estimated_usd"],2.001)
+        self.assertAlmostEqual(data["bill_comparisons"][0]["difference_usd"],2.999)
+
+
+    def test_missing_usage_stays_unpriced_and_explicit_zero_is_reported(self):
+        with Call(self.store, self.cfg, "fixture", "Chat") as call:
+            call.complete({"usage": {"input_tokens": 0}})
+        with Call(self.store, self.cfg, "fixture", "Chat") as call:
+            call.complete({"usage": {"input_tokens": True, "output_tokens": -1}})
+        data = report(self.store)
+        self.assertEqual(data["totals"]["unpriced_requests"], 1)
+        self.assertEqual(data["totals"]["missing_usage_calls"], 1)
+        self.assertIsNone(data["totals"]["estimated_usd"])
+        self.assertIsNone(data["monthly"]["estimated_usd"])
+        self.assertIsNone(data["daily"][0]["estimated_usd"])
+        self.assertIsNone(data["models"][0]["estimated_usd"])
+        with Call(self.store, self.cfg, "fixture", "Chat") as call:
+            call.complete({"usage": {"input_tokens": 0, "output_tokens": 0}})
+        data = report(self.store)
+        self.assertEqual(data["totals"]["requests"], 2)
+        self.assertEqual(data["totals"]["estimated_usd"], 0)
+        self.assertEqual(data["totals"]["unpriced_requests"], 1)
+
+    def test_legacy_ambiguous_zero_cannot_prove_complete_usage(self):
+        usage = {"input_tokens": 0, "output_tokens": 50, "cache_read_input_tokens": 0}
+        self.store.execute("INSERT INTO usage_events VALUES (?,?,?,?,?,?)",
+            ("legacy", dt.datetime.now(dt.timezone.utc).timestamp(), "bedrock", "fixture", json.dumps(usage), "Chat"))
+        data = report(self.store)
+        self.assertEqual(data["totals"]["output_tokens"], 50)
+        self.assertEqual(data["totals"]["unpriced_requests"], 1)
+        self.assertIsNone(data["totals"]["estimated_usd"])

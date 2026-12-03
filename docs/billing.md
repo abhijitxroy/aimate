@@ -3,7 +3,12 @@
 AiMate records chat, routing and billable connection-test requests without
 storing prompts in the usage ledger. Completed provider token reports supply
 day/model totals and cache-token rates. Failed, interrupted or restarted
-requests without a report remain visible with unknown tokens and cost.
+requests without a report remain visible with unknown tokens and cost. A price
+requires both reported input and output counters. An explicit zero is valid.
+Older records that cannot distinguish a missing counter from zero retain their
+reported token totals but cannot establish an estimate. Mixed totals show
+known usage only. Invoice differences are unavailable where recorded usage
+for the model is incomplete.
 
 Enter your own USD prices per million tokens. The monthly UTC budget can warn
 or stop new requests once the known estimate reaches the limit. Requests

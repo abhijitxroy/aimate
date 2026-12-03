@@ -7,6 +7,23 @@ import time
 import re
 
 
+TOKEN_RATES = {"input_tokens": "input", "output_tokens": "output",
+               "cache_read_input_tokens": "cache_read", "cache_creation_input_tokens": "cache_write"}
+
+
+def estimate(tokens, rate, provider):
+    if provider == "chatgpt" or not rate:
+        return None
+    if not {"input_tokens", "output_tokens"} <= tokens.keys():
+        return None
+    # Older rows padded missing counters with zero. Their zero values cannot
+    # establish coverage, except where cache reads prove reported input.
+    if not tokens.get("_reported_fields") and not (
+            (tokens["input_tokens"] or tokens.get("cache_read_input_tokens")) and tokens["output_tokens"]):
+        return None
+    return sum(tokens.get(key, 0) * rate[field] for key, field in TOKEN_RATES.items()) / 1_000_000
+
+
 def preferences(store):
     rows = store.rows("SELECT body FROM usage_preferences WHERE id=1")
     return json.loads(rows[0]["body"]) if rows else {"monthly_usd": 0, "mode": "warn"}
@@ -47,23 +64,28 @@ def monthly(store, month=None):
     start = first.timestamp()
     end = (first + dt.timedelta(days=32)).replace(day=1).timestamp()
     rates = {r["model"]: r for r in store.rows("SELECT * FROM usage_rates")}
-    values, unpriced = {}, 0
-    for row in store.rows("SELECT * FROM usage_events WHERE created>=? AND created<?", (start,end)):
-        rate, tokens = rates.get(row["model"]), json.loads(row["tokens"])
-        if rate and row["provider"] != "chatgpt":
-            value = sum(tokens.get(k, 0)*rate[r] for k,r in (
-                ("input_tokens","input"),("output_tokens","output"),("cache_read_input_tokens","cache_read"),
-                ("cache_creation_input_tokens","cache_write"))) / 1000000
-            values[row["model"]] = values.get(row["model"], 0) + value
-        else:
+    values, unpriced, unpriced_models = {}, 0, set()
+    for row in store.rows("SELECT * FROM usage_events WHERE created>=? AND created<?", (start, end)):
+        model = row["model"]
+        value = estimate(json.loads(row["tokens"]), rates.get(model), row["provider"])
+        if value is None:
             unpriced += 1
+            unpriced_models.add(model)
+        else:
+            values[model] = values.get(model, 0) + value
+    missing_by_model = {row["model"]: row["count"] for row in store.rows(
+        "SELECT model,count(*) AS count FROM usage_calls WHERE created>=? AND created<? AND status!='reported' GROUP BY model",
+        (start, end))}
+    missing = sum(missing_by_model.values())
     invoices = []
     for row in store.rows("SELECT * FROM usage_invoices WHERE month=?", (month,)):
-        estimate = values.get(row["model"], 0)
-        invoices.append({**row, "estimated_usd": estimate, "difference_usd": row["amount"] - estimate})
+        subtotal = values.get(row["model"])
+        invoices.append({**row, "estimated_usd": subtotal,
+                         "difference_usd": row["amount"] - subtotal if subtotal is not None and row["model"] not in unpriced_models and row["model"] not in missing_by_model else None})
     budget = preferences(store)
     spent = sum(values.values())
-    return {"month": month, "estimated_usd": spent, "unpriced_requests": unpriced, "invoices": invoices,
+    return {"month": month, "estimated_usd": spent if values or not (unpriced or missing) else None,
+            "unpriced_requests": unpriced, "missing_usage_calls": missing, "invoices": invoices,
             "budget": budget, "exceeded": bool(budget["monthly_usd"] and spent >= budget["monthly_usd"])}
 
 
@@ -76,18 +98,20 @@ def enforce_budget(store):
 def record(store, config, model, incoming, origin="Chat"):
     if config.get("ai",{}).get("provider")=="ollama":
         store.execute("INSERT OR IGNORE INTO usage_rates VALUES (?,?,?,?,?)",(model,0,0,0,0))
-    keys = ("input_tokens", "output_tokens", "cache_read_input_tokens", "cache_creation_input_tokens")
-    tokens = {key: max(0, int(incoming.get(key, 0) or 0)) for key in keys}
+    tokens = {key: incoming[key] for key in TOKEN_RATES
+              if type(incoming.get(key)) is int and incoming[key] >= 0}
     details = incoming.get("input_tokens_details", {})
-    cached = details.get("cached_tokens", 0) if isinstance(details, dict) else 0
-    if cached:
-        tokens["cache_read_input_tokens"] = min(tokens["input_tokens"], max(0, int(cached)))
+    cached = details.get("cached_tokens") if isinstance(details, dict) else None
+    if type(cached) is int and cached > 0 and "input_tokens" in tokens:
+        tokens["cache_read_input_tokens"] = min(tokens["input_tokens"], cached)
         tokens["input_tokens"] -= tokens["cache_read_input_tokens"]
-    if not any(tokens.values()):
-        return
+    if not tokens:
+        return False
+    tokens["_reported_fields"] = True
     store.execute("INSERT INTO usage_events VALUES (?,?,?,?,?,?)",
                   (secrets.token_hex(16), time.time(), config.get("ai", {}).get("provider", "anthropic"),
                    model, json.dumps(tokens), origin))
+    return True
 
 
 def report(store, days=30, offset=0):
@@ -100,7 +124,7 @@ def report(store, days=30, offset=0):
     start = dt.datetime.combine(today - dt.timedelta(days=days - 1), dt.time.min, timezone).timestamp()
     rates = {r["model"]: r for r in store.rows("SELECT * FROM usage_rates")}
     daily, models = {}, {}
-    keys = ("input_tokens", "output_tokens", "cache_read_input_tokens", "cache_creation_input_tokens")
+    keys = TOKEN_RATES
     total = dict.fromkeys(keys, 0)
     total.update(requests=0, estimated_usd=0, unpriced_requests=0)
     for row in store.rows("SELECT * FROM usage_events WHERE created>=? ORDER BY created", (start,)):
@@ -108,9 +132,7 @@ def report(store, days=30, offset=0):
         model = row["model"]
         tokens = json.loads(row["tokens"])
         rate = rates.get(model)
-        # ChatGPT subscription usage has no per-token invoice in this app.
-        cost = (sum(tokens.get(k, 0) * rate[r] for k, r in zip(keys, ("input", "output", "cache_read", "cache_write"))) / 1_000_000
-                if rate and row["provider"] != "chatgpt" else None)
+        cost = estimate(tokens, rate, row["provider"])
         for target in (total, daily.setdefault(date, {**dict.fromkeys(keys, 0), "requests": 0, "estimated_usd": 0, "unpriced_requests": 0}),
                        models.setdefault(model, {**dict.fromkeys(keys, 0), "model": model, "requests": 0, "estimated_usd": 0, "unpriced_requests": 0})):
             for key in keys:
@@ -118,13 +140,21 @@ def report(store, days=30, offset=0):
             target["requests"] += 1
             target["estimated_usd"] += cost or 0
             target["unpriced_requests"] += int(cost is None)
+    calls = store.rows("SELECT origin,status,count(*) AS count FROM usage_calls WHERE created>=? GROUP BY origin,status", (start,))
+    missing = sum(row["count"] for row in calls if row["status"] != "reported")
+    for target in (total, *daily.values(), *models.values()):
+        if target["requests"] and target["requests"] == target["unpriced_requests"]:
+            target["estimated_usd"] = None
+    total["missing_usage_calls"] = missing
+    if not total["requests"] and missing:
+        total["estimated_usd"] = None
     return {"days": days, "timezone_offset": offset, "totals": total,
             "daily": [{"date": key, **value} for key, value in sorted(daily.items())],
             "models": sorted(models.values(), key=lambda row: row["input_tokens"] + row["output_tokens"], reverse=True),
             "rates": list(rates.values()), "monthly": monthly(store),
             "bill_comparisons": [item for row in store.rows("SELECT DISTINCT month FROM usage_invoices ORDER BY month DESC LIMIT 24")
                                  for item in monthly(store,row["month"])["invoices"]],
-            "calls": store.rows("SELECT origin,status,count(*) AS count FROM usage_calls WHERE created>=? GROUP BY origin,status", (start,)),
+            "calls": calls,
             "coverage": "Chat, routing and billable connection tests are tracked. Interrupted/failed calls without provider usage appear separately; their tokens and cost are unknown. Estimates use your current rates. Monthly budgets use UTC and check before each request; they cannot cap a request already in progress or unknown/unpriced spend. Invoice amounts are manually entered for comparison, not fetched from AWS. ChatGPT plan limits and organization spend remain with your provider."}
 
 

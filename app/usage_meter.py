@@ -24,9 +24,9 @@ class Call:
         incoming = incoming if isinstance(incoming, dict) else (
             incoming.model_dump() if hasattr(incoming, "model_dump") else vars(incoming))
         model = response.get("model") if isinstance(response, dict) else getattr(response, "model", None)
-        record(self.store, self.config, model or self.model, incoming, self.origin)
-        self.reported = True
-        self.store.execute("UPDATE usage_calls SET status='reported' WHERE id=?", (self.ident,))
+        self.reported = record(self.store, self.config, model or self.model, incoming, self.origin)
+        status = "reported" if self.reported else "usage unavailable"
+        self.store.execute("UPDATE usage_calls SET status=? WHERE id=?", (status, self.ident))
 
     def __exit__(self, kind, value, traceback):
         if kind and not self.reported:
