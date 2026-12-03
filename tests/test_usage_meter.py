@@ -129,7 +129,7 @@ class MeterTests(unittest.TestCase):
         records = [json.loads(row["tokens"]) for row in self.store.rows("SELECT tokens FROM usage_events ORDER BY created")]
         self.assertNotIn("output_tokens", records[0])
         self.assertEqual(records[0]["input_tokens"], 100)
-        self.assertEqual(records[1]["_incomplete"], {"input_tokens": "invalid", "output_tokens": "null", "cache_partition": "unverified"})
+        self.assertEqual(records[1]["_incomplete"], {"input_tokens": "invalid", "output_tokens": "null", "cache_partition": "missing"})
         self.assertEqual((records[2]["input_tokens"], records[2]["output_tokens"]), (0, 0))
         self.assertNotIn("input_tokens", records[3])
         self.assertEqual(report(self.store)["totals"]["cost_coverage"], "partial")
@@ -178,3 +178,18 @@ class MeterTests(unittest.TestCase):
         self.assertEqual(monthly(self.store)["budget_status"], "reached")
         with self.assertRaisesRegex(ValueError, "budget reached"):
             enforce_budget(self.store)
+
+
+    def test_cache_provenance_distinguishes_missing_null_malformed_and_zero(self):
+        from app.opencode_bedrock import message
+
+        for details, expected in (({}, "missing"), (None, "null"), ([], "invalid"), ({"cached_tokens": 0}, None)):
+            with self.subTest(expected=expected):
+                response = {"prompt_tokens": 3, "completion_tokens": 2, "prompt_tokens_details": details}
+                with Call(self.store, {"ai": {"provider": "opencode"}}, "fixture", "Chat") as call:
+                    call.complete(message("fixture", "ok", [], response))
+                row = self.store.rows("SELECT tokens FROM usage_events ORDER BY created DESC LIMIT 1")[0]
+                tokens = json.loads(row["tokens"])
+                self.assertEqual(tokens.get("_incomplete", {}).get("cache_partition"), expected)
+                if expected is None:
+                    self.assertEqual(tokens["cache_read_input_tokens"], 0)

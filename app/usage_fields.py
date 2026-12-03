@@ -12,6 +12,21 @@ def fields(value, mapping):
     return {target: value[source] for target, source in mapping.items() if source in value}
 
 
+def counter_issue(value, key):
+    if key not in value:
+        return "missing"
+    return "null" if value[key] is None else "invalid"
+
+
+def cache_issue(value, key):
+    if key not in value:
+        return "missing"
+    details = value[key]
+    if isinstance(details, dict):
+        return counter_issue(details, "cached_tokens")
+    return "null" if details is None else "invalid"
+
+
 def gemini(value):
     # Gemini prompt count includes cached input. Candidate and thinking counts
     # are separate. An omitted thinking count is only resolved if total
@@ -24,12 +39,17 @@ def gemini(value):
     if counter(prompt) and counter(cached) and cached <= prompt:
         result.update(input_tokens=prompt - cached, cache_read_input_tokens=cached)
     elif prompt != 0 or "cachedContentTokenCount" in value:
-        result["_cache_incomplete"] = True
+        result["_cache_incomplete"] = counter_issue(value, "cachedContentTokenCount")
+        if counter(cached) and not counter(prompt):
+            result["cache_read_input_tokens"] = cached
+            result["_cache_incomplete"] = "unverified"
     if counter(output) and counter(thoughts):
         result["output_tokens"] = output + thoughts
     elif not ("thoughtsTokenCount" not in value and counter(prompt) and counter(output)
               and counter(value.get("totalTokenCount")) and value["totalTokenCount"] == prompt + output):
-        result["_output_incomplete"] = True
+        result["_output_incomplete"] = counter_issue(value, "thoughtsTokenCount")
+        if counter(thoughts):
+            result["_output_incomplete"] = "unverified"
     return result
 
 
@@ -42,8 +62,11 @@ def openai_chat(value):
         cached = details.get("cached_tokens") if isinstance(details, dict) else None
         if counter(prompt) and counter(cached) and cached <= prompt:
             result.update(input_tokens=prompt - cached, cache_read_input_tokens=cached)
-        elif prompt != 0 or isinstance(value, dict) and "prompt_tokens_details" in value:
-            result["_cache_incomplete"] = True
+        elif prompt != 0 or "prompt_tokens_details" in value:
+            result["_cache_incomplete"] = cache_issue(value, "prompt_tokens_details")
+            if counter(cached) and not counter(prompt):
+                result["cache_read_input_tokens"] = cached
+                result["_cache_incomplete"] = "unverified"
     return result
 
 

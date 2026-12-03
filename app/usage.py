@@ -6,7 +6,7 @@ import secrets
 import time
 import re
 
-from app.usage_fields import counter
+from app.usage_fields import cache_issue, counter
 
 
 TOKEN_RATES = {"input_tokens": "input", "output_tokens": "output",
@@ -127,15 +127,17 @@ def record(store, config, model, incoming, origin="Chat"):
             tokens["cache_read_input_tokens"] = cache
             tokens["input_tokens"] -= cache
         elif prompt != 0 or "input_tokens_details" in incoming or "cache_read_input_tokens" in tokens:
-            invalid["cache_partition"] = ("missing" if "input_tokens_details" not in incoming or
-                isinstance(details, dict) and "cached_tokens" not in details else "null" if cache is None else "invalid")
-            if "cache_read_input_tokens" in tokens:
+            invalid["cache_partition"] = cache_issue(incoming, "input_tokens_details")
+            if prompt is None and counter(cache) and "cache_read_input_tokens" not in tokens:
+                tokens["cache_read_input_tokens"] = cache
+                invalid["cache_partition"] = "unverified"
+            elif prompt is not None and "cache_read_input_tokens" in tokens:
                 # The top-level count may overlap with inclusive input.
                 tokens.pop("cache_read_input_tokens")
-    if incoming.get("_cache_incomplete"):
-        invalid.setdefault("cache_partition", "unverified")
-    if incoming.get("_output_incomplete"):
-        invalid["output_partition"] = "unverified"
+    for indicator, name in (("_cache_incomplete", "cache_partition"), ("_output_incomplete", "output_partition")):
+        reason = incoming.get(indicator)
+        if reason in ("missing", "null", "invalid", "unverified"):
+            invalid.setdefault(name, reason)
     if not tokens and not invalid:
         return False
     if invalid:
