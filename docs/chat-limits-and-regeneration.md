@@ -40,8 +40,8 @@ replace a Final Review. New replies save the replay prompt, attachment digests
 and encrypted image data with the original turn. Missing or changed input
 stops regeneration before calling AI. Older turns without a verifiable input binding must be resubmitted with
 their original question and any files. Set `AIMATE_REPLY_REGENERATION_ENABLED=0` to hide the action without losing
-saved alternatives. Cross-process regeneration uses the same local workspace
-filesystem. A saved chat can be edited or deleted only when it has no active
-regeneration. If either change completes before regeneration claims the chat,
-the stale attempt stops before calling AI. Shared multi-host workers are outside
-the verified setup.
+saved alternatives. Workers sharing the same local workspace filesystem
+coordinate saved-chat dispatch, regeneration, edits and deletion. If deletion
+wins, the pending request stops before calling AI. A running reply holds the
+lock through streaming, so an edit or deletion can be retried after the reply
+ends. Shared multi-host workers are outside the verified setup.

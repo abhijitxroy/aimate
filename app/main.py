@@ -9,6 +9,7 @@ import secrets
 import time
 import httpx
 import logging
+from contextlib import ExitStack
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -32,6 +33,20 @@ from app import chat_limits as chat_policy, reply_regeneration
 from app.conversation_lifecycle import hold as hold_conversation
 
 CHAT_BODY_LIMIT = chat_policy.DEFAULTS["body_bytes"]
+
+
+class ChatResponse(StreamingResponse):
+    def __init__(self, events, resources):
+        super().__init__(events, media_type="text/event-stream", headers={"X-Accel-Buffering": "no"})
+        self.resources = resources
+
+    async def __call__(self, scope, receive, send):
+        # A client may disconnect before the stream iterator ever starts.
+        with self.resources:
+            try:
+                await super().__call__(scope, receive, send)
+            finally:
+                await self.body_iterator.aclose()
 
 
 class OAuthLogFilter(logging.Filter):
@@ -1101,9 +1116,6 @@ def create_app(store=None, services_factory=Services, client_factory=ai_client, 
         limit = chat_policy.effective(owner_store.config())["parallel"]
         if active_streams.get(workspace_id, 0) >= limit:
             raise HTTPException(429, f"The workspace limit of {limit} simultaneous replies is reached. Wait for a reply to finish.")
-        local_handle = local_controls.reserve(session["token"], cid, local_model, body.get("request_id")) if local_model and local_controls else None
-        await lock.acquire()
-        active_streams[workspace_id]=active_streams.get(workspace_id,0)+1
         from app.access_lease import lease
         access_check = lease(owner_store, sessions, session)
         if chat_store is not store:
@@ -1113,10 +1125,27 @@ def create_app(store=None, services_factory=Services, client_factory=ai_client, 
                 chat_store.check()
 
         original_prompt = prompt
+        resources = ExitStack()
+
+        def release_reply_slot():
+            lock.release()
+            active_streams[workspace_id] -= 1
+
         try:
+            local_handle = local_controls.reserve(session["token"], cid, local_model, body.get("request_id")) if local_model and local_controls else None
+            if local_handle:
+                resources.callback(local_controls.finish, local_handle)
+            await lock.acquire()
+            active_streams[workspace_id] = active_streams.get(workspace_id, 0) + 1
+            resources.callback(release_reply_slot)
             access_check()
             if regeneration:
+                resources.callback(regeneration.close)
                 regeneration.claim()
+            elif chat_store is store:
+                resources.enter_context(hold_conversation(store, cid))
+                # Deletion on another worker can win after the earlier validation.
+                store.require_conversation(cid)
             from app.documents import save as save_documents
             manifest = save_documents(chat_store,cid,documents)
             from app.office_previews import enabled as previews_enabled, validate as validate_preview
@@ -1138,12 +1167,7 @@ def create_app(store=None, services_factory=Services, client_factory=ai_client, 
             if manifest:
                 question += reply_regeneration.MANIFEST_PREFIX + json.dumps(manifest,ensure_ascii=False)
         except BaseException:
-            if regeneration:
-                regeneration.close()
-            lock.release()
-            active_streams[workspace_id] -= 1
-            if local_handle:
-                local_controls.finish(local_handle)
+            resources.close()
             raise
 
         async def turn_events():
@@ -1231,16 +1255,8 @@ def create_app(store=None, services_factory=Services, client_factory=ai_client, 
                 async for event in iterator:
                     yield event
             finally:
-                try:
-                    await iterator.aclose()
-                finally:
-                    if regeneration:
-                        regeneration.close()
-                    lock.release()
-                    active_streams[workspace_id]=max(0,active_streams.get(workspace_id,1)-1)
-                    if local_handle:
-                        local_controls.finish(local_handle)
-        return StreamingResponse(events(), media_type="text/event-stream", headers={"X-Accel-Buffering": "no"})
+                await iterator.aclose()
+        return ChatResponse(events(), resources)
 
     from app.vault_lock import unlocked as vault_unlocked
 

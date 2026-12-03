@@ -1,6 +1,6 @@
 """CHAT-02 admission and durable alternative-reply regression tests."""
 import asyncio
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, contextmanager, ExitStack
 import json
 import tempfile
 import unittest
@@ -271,6 +271,98 @@ class ChatPolicyTests(unittest.TestCase):
             self.store.execute("UPDATE turn_usage SET metadata=? WHERE turn=?", (json.dumps({"attachments": [document]}), row["turn"]))
             self.assertEqual(send().status_code, 409)
             dispatch.assert_not_called()
+
+    def test_ordinary_chat_and_deletion_serialize_at_provider_dispatch(self):
+        from app.conversation_lifecycle import hold
+
+        dispatches = []
+
+        class Provider:
+            def __init__(self, config):
+                self.messages = self
+
+            @asynccontextmanager
+            async def stream(self, **payload):
+                prompt = payload["messages"][-1]["content"]
+                dispatches.append(prompt)
+                assert_delete_blocked()
+
+                async def text():
+                    yield "Answer"
+                    assert_delete_blocked()
+                    if prompt == "Failing prompt":
+                        raise RuntimeError("Fixture provider failed")
+
+                async def final():
+                    from anthropic.types import TextBlock
+                    return SimpleNamespace(content=[TextBlock(type="text", text="Answer")],
+                                           usage={"input_tokens": 2, "output_tokens": 1})
+
+                yield SimpleNamespace(text_stream=text(), get_final_message=final)
+
+            async def close(self):
+                pass
+
+        second_store = Store(self.directory.name)
+        self.addCleanup(second_store.db.close)
+        self.store.save_config({"ai": {"provider": "anthropic", "model": "fixture"}})
+        with TestClient(create_app(self.store, client_factory=Provider, services_factory=lambda _: None,
+                                   demo=False)) as chat_client, \
+                TestClient(create_app(second_store, demo=False)) as mutation_client:
+            self.csrf(chat_client)
+            self.csrf(mutation_client)
+
+            def mutate():
+                return mutation_client.delete(f"/api/conversations/{self.cid}")
+
+            def assert_delete_blocked():
+                self.assertEqual(mutate().status_code, 409)
+
+            @contextmanager
+            def delete_before_lock(store, cid):
+                if store.db is self.store.db:
+                    # The first conversation lookup passed before this deletion.
+                    self.assertEqual(mutate().status_code, 200)
+                with hold(store, cid):
+                    yield
+
+            body = {"conversation": self.cid, "question": "Ordinary prompt", "model_mode": "standard"}
+            with patch("app.main.hold_conversation", delete_before_lock):
+                self.assertEqual(chat_client.post("/api/chat", json=body).status_code, 400)
+            self.assertEqual(dispatches, [])
+
+            self.cid = self.store.new_conversation()
+            body["conversation"] = self.cid
+            with patch("app.documents.save", side_effect=ValueError("Input setup failed")):
+                self.assertEqual(chat_client.post("/api/chat", json=body).status_code, 400)
+            self.assertEqual(dispatches, [])
+            result = chat_client.post("/api/chat", json=body)
+            self.assertIn('"event": "done"', result.text)
+            self.assertEqual(dispatches, ["Ordinary prompt"])
+            self.assertEqual(mutate().status_code, 200)
+
+            self.cid = self.store.new_conversation()
+            body.update(conversation=self.cid, question="Failing prompt")
+            self.assertIn('"event": "error"', chat_client.post("/api/chat", json=body).text)
+            self.assertEqual(dispatches, ["Ordinary prompt", "Failing prompt"])
+            self.assertEqual(mutate().status_code, 200)
+
+    def test_chat_response_releases_resources_when_stream_is_cancelled_before_iteration(self):
+        from app.main import ChatResponse, StreamingResponse
+
+        resources = ExitStack()
+        released = []
+        resources.callback(released.append, True)
+
+        async def events():
+            self.fail("The cancelled response must not start the stream")
+            yield
+
+        response = ChatResponse(events(), resources)
+        with patch.object(StreamingResponse, "__call__", side_effect=asyncio.CancelledError):
+            with self.assertRaises(asyncio.CancelledError):
+                asyncio.run(response({}, None, None))
+        self.assertEqual(released, [True])
 
     def test_metered_regeneration_commits_counters_once_and_retries_failed_transaction(self):
         from app.reply_regeneration import Regeneration
