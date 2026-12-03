@@ -111,6 +111,42 @@ class IndexTests(unittest.TestCase):
                 matches = self.index.read("search_project_knowledge", {"query": query})["matches"]
                 self.assertEqual([match["path"] for match in matches], expected)
 
+    def test_pasted_pr_urls_require_exact_repository_and_number(self):
+        first = "https://github.com/org/project/pull/17"
+        later = first + "0"
+        other = "https://github.com/org/unrelated/pull/17"
+        documents = {"first.md": f"Queue recovery. [PR]({first}/files#diff-fixture)",
+                     "later.md": f"See {later}.", "other.md": f"See {other}."}
+        for path, text in documents.items():
+            (self.root / path).write_text(text, encoding="utf-8")
+        self.git("add", *documents)
+        self.git("-c", "commit.gpgsign=false", "commit", "-m", "repository-qualified fixtures")
+        self.index.index({"source": "project", "paths": list(documents)})
+        for query, expected in ((first, ["first.md"]), (later, ["later.md"]), (other, ["other.md"]),
+                                (first.lower() + "?test=fixture", ["first.md"]),
+                                (first.replace("project", "missing"), []), ("queue recovery", ["first.md"])):
+            with self.subTest(query=query):
+                matches = self.index.read("search_project_knowledge", {"query": query})["matches"]
+                self.assertEqual([match["path"] for match in matches], expected)
+
+    def test_freshness_fails_closed_when_metadata_moves_at_discovery(self):
+        self.prepare()
+        ident = self.index.load()[0]["id"]
+        self.git("-C", "..", "init")
+        self.git("-C", "..", "-c", "user.email=fixture@example.test", "-c", "user.name=Fixture",
+                 "-c", "commit.gpgsign=false", "commit", "--allow-empty", "-m", "enclosing fixture")
+        run = subprocess.run
+
+        def move_at_old_boundary(args, **kwargs):
+            if "HEAD" in args:
+                (self.root / ".git").rename(self.root / ".git-withheld")
+            return run(args, **kwargs)
+
+        with patch("app.knowledge_index.subprocess.run", side_effect=move_at_old_boundary) as git:
+            with self.assertRaisesRegex(ValueError, "repository root"):
+                self.index.read("read_project_knowledge", {"id": ident})
+        self.assertEqual(git.call_count, 1)
+
     def test_path_limits_atomic_failure_and_source_revocation(self):
         self.prepare()
         before = self.index.path().read_bytes()

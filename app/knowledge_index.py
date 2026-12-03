@@ -12,8 +12,8 @@ import time
 from fastapi import Depends, HTTPException, Request
 from cryptography.fernet import InvalidToken
 from app.connectors import scrub
-from app.local_evidence import KEY, LocalEvidence, enabled as local_enabled, relative, require_git_root, roots
-from app.retrieval_rank import excerpt, identifiers, lookup_identifiers, score
+from app.local_evidence import KEY, LocalEvidence, enabled as local_enabled, relative, roots
+from app.retrieval_rank import GITHUB_PR_URL, excerpt, github_pr_url_identity, identifiers, lookup_identifiers, score
 from app.vault import redactions
 
 MAX_BYTES = 3_000_000
@@ -44,16 +44,17 @@ def head(root):
     env["GIT_NO_LAZY_FETCH"] = "1"
     root = root.resolve()
     try:
-        require_git_root(root, env)
         proc = subprocess.run(["git", "--no-pager", "-c", "core.fsmonitor=false", "-C", str(root),
-            "rev-parse", "--verify", "HEAD"], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+            "rev-parse", "--show-toplevel", "--verify", "HEAD"], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
             timeout=5, env=env, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     except (OSError, subprocess.SubprocessError):
         raise ValueError("Knowledge source could not be verified. Check the connected folder and Git.") from None
-    value = proc.stdout.decode("ascii", errors="ignore").strip()
-    if proc.returncode or not re.fullmatch(r"[0-9a-f]{40}", value):
+    result = proc.stdout.decode("utf-8", errors="replace").splitlines()
+    if result and Path(result[0]).resolve() != root:
+        raise ValueError("Git operations require the repository root, not a subfolder or parent repository.")
+    if proc.returncode or len(result) != 2 or not re.fullmatch(r"[0-9a-f]{40}", result[1]):
         raise ValueError("Knowledge indexing requires a Git repository with a committed HEAD.")
-    return value
+    return result[1]
 
 
 def metadata(text, path):
@@ -177,11 +178,17 @@ class Index:
             query = args.get("query")
             if not isinstance(query, str) or not query.strip() or len(query) > 200:
                 raise ValueError("Search knowledge with 1–200 characters.")
-            required = lookup_identifiers(query)
+            url = GITHUB_PR_URL.fullmatch(query.strip())
+            exact_pr = github_pr_url_identity(url) if url else None
+            required = lookup_identifiers(query) if not exact_pr else set()
             ranked = []
             for row in rows:
                 title = " ".join([row["title"], *row["aliases"], *row["tags"]])
-                if required and not required.intersection(identifiers(title + "\n" + row["text"])):
+                evidence = title + "\n" + row["text"]
+                if exact_pr and not any(github_pr_url_identity(match) == exact_pr
+                                        for match in GITHUB_PR_URL.finditer(evidence)):
+                    continue
+                if required and not required.intersection(identifiers(evidence)):
                     continue
                 ranked.append((score(query, row["text"], title), row))
             ranked.sort(key=lambda value: (-value[0], value[1]["id"]))

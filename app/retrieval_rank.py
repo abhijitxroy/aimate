@@ -10,6 +10,13 @@ review investigate analysis debug""".split())
 ISSUE = re.compile(r"\b[a-z][a-z0-9_]{1,24}-[1-9]\d{0,9}\b", re.I)
 PR = re.compile(r"(?:\bpr\s*#?\s*|\bpull request\s*#?\s*|/pull/)([1-9]\d{0,9})\b", re.I)
 SHA = re.compile(r"\b[0-9a-f]{40}\b", re.I)
+GITHUB_PR_URL = re.compile(
+    r"https://github\.com/([a-z0-9_.-]+/[a-z0-9_.-]+)/pull/([1-9]\d{0,9})"
+    r"(?:/(?:files|commits|checks))?/?(?:[?#][^\s<>\"']*)?(?![\w/-])", re.I)
+
+
+def github_pr_url_identity(match):
+    return match[1].casefold(), int(match[2])
 
 
 def enabled():

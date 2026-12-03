@@ -14,6 +14,8 @@ this file; a fresh backup is still needed to migrate newly indexed records.
 Search ranks exact identifiers, titles, aliases, tags and text. Direct issue,
 PR and commit lookups require a matching identifier and return no matches for
 similar prefixes alone. Descriptive questions still use keyword ranking.
+An exact GitHub PR URL must match a reference to the same repository and
+PR number in the indexed document.
 Retired and obsolete records are excluded from normal suggestions, including
 older index entries whose front matter was truncated at an inline `---`.
 Reads require the exact connected Git root to verify current HEAD.
