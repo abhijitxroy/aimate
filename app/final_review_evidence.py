@@ -30,7 +30,7 @@ def target(question, config):
         parts = urlsplit(url.rstrip(".,"))
         match = re.fullmatch(r"/([^/]+/[^/]+)/pull/([1-9]\d*)/?", parts.path)
         if match and parts.hostname in allowed and not parts.username and not parts.password:
-            matches.append((match[1], int(match[2])))
+            matches.append((match[1].lower(), int(match[2])))
     return next(iter(set(matches))) if len(set(matches)) == 1 else None
 
 

@@ -66,9 +66,32 @@ are excluded when no explicit credential identity is saved. Reused results
 make no new provider call. The usage badge for the recovered turn reflects
 new calls on that attempt, and earlier billable calls remain in usage history.
 
-A request can repeat if the provider completed it before the validated
-response reached durable storage. Hosted and live provider validation is
-tracked separately from the local recovery fixtures.
+AiMate checks the workspace's monthly stop budget, then commits the review's
+dispatch reservation and incomplete usage record in one database transaction
+before invoking the provider. The saved review can reserve at most 57
+dispatches across retries and application restarts. A timeout or lost response
+still uses a slot. If the process stops after committing a reservation but
+before the outbound request can be confirmed, the slot stays consumed.
+Reusing a validated response uses no slot. A rejected dispatch creates no
+usage record.
+
+The ledger stores a count and a hashed identity in the encrypted workspace
+database. The identity binds the conversation, repository and PR, full frozen
+snapshot, reviewer profiles, lead, authorized GitHub connection, prompt
+contract and output limit. Rewording the request, changing the case of the
+GitHub repository in its URL, or clearing expired responses does not reset
+the count. The counter survives portable backup and restore,
+remains after a completed review clears its responses, and is removed with
+the chat. Dispatches made before the ledger existed cannot be matched
+retroactively. Private chats and saved chats with call recovery disabled
+use a per-execution bound and cannot recover the cumulative count.
+
+The report distinguishes planned stages, new dispatches, recovered stages,
+cumulative reservations, remaining allowance, and unavailable or incomplete
+usage for the current execution. If the ceiling prevents an unfinished stage
+from dispatching, the review remains incomplete and retains its validated
+work and reported usage. Hosted and live provider validation are tracked
+separately from the local recovery fixtures.
 
 ## Bounded Final Review batches
 

@@ -61,7 +61,7 @@ comparison display with `AIMATE_FINAL_COMPARISON_ENABLED=0`.
 | Batch envelope | Up to eight batches, each with up to 56,000 serialized UTF-8 bytes of source segments. Exact size depends on escaping and file boundaries. |
 | Provider input | Up to 108,000 serialized prompt and instruction bytes per call, including lead reports. Request text is capped at 20,000 serialized UTF-8 bytes. These are local context estimates. A provider with a smaller window can decline a stage. |
 | Provider output | Up to 8,192 requested output tokens on messages adapters, subject to the workspace output limit. ChatGPT sign-in uses a local streamed byte guard because its adapter lacks a validated provider-side token cap. Local report text is capped at 100,000 UTF-8 bytes and the validated stage report at 5,000 bytes. |
-| Inference calls | Two to six reviewers, two in parallel. With `B` staged batches and `R` reviewers, `(R + 1) × B + 1` stages, at most 57. A small review uses `R + 1`. |
+| Inference calls | Two to six reviewers, two in parallel. The plan has `(R + 1) × B + 1` stages for `B` batches and `R` reviewers, or `R + 1` stages for a small review. A saved frozen review can reserve at most 57 provider dispatches across retries and restarts. |
 
 These independent limits bound ingestion, memory, per-call context, and repeated
 inference. Final Review rejects incomplete manifests, unsupported or protected

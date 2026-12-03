@@ -12,7 +12,7 @@ from app.connectors import scrub
 from app.final_review_panel import enabled, profiles, preference, selected_panel, fingerprint
 from app.final_review_batches import encode
 from app.final_review_calls import MAX_INPUT_BYTES, call
-from app.final_review_checkpoints import ReviewCheckpoint
+from app.final_review_checkpoints import DISPATCH_LIMIT, DispatchBudget, DispatchLimit, ReviewCheckpoint
 from app.final_review_evidence import target, collect, read_manifest, recheck_manifest, validate_report
 from app.final_review_comparison import compare, unique
 from app.model_routing import add_usage
@@ -127,10 +127,17 @@ def render(report, packet, results, lead, comparison=None, execution=None):
                      f"{coverage['batch_count']} batches · {coverage['missing_source_count']} incomplete sources.",
                      f"Review execution: {'Complete' if execution['complete'] else 'Incomplete'}. "
                      f"Lead: {execution['lead_status']}. "
-                     f"{execution['new_calls']} new calls, {execution['recovered_calls']} recovered "
-                     f"of {execution['planned_calls']} planned stages."])
+                     f"{execution['planned_calls']} planned stages · {execution['new_calls']} new calls · "
+                     f"{execution['recovered_calls']} validated stages recovered.",
+                     f"{execution['dispatch_reservations']} provider dispatch reservations "
+                     f"{'for this frozen review' if execution['durable_dispatch_budget'] else 'in this execution'} · "
+                     f"{execution['remaining_dispatch_allowance']} of {DISPATCH_LIMIT} remaining."])
+        if execution["dispatch_limit_reached"]:
+            rows.append(f"Cumulative Final Review dispatch limit reached ({DISPATCH_LIMIT} calls). "
+                        "Unfinished stages could not dispatch.")
         if execution["unknown_usage_calls"]:
-            rows.append("Token usage is incomplete. Totals cover reported counters only.")
+            rows.append(f"{execution['unknown_usage_calls']} new calls have unavailable or incomplete token usage. "
+                        "Totals cover reported counters only.")
     rows.append("\n### Findings")
     if not report["findings"]:
         rows.append("No source-grounded findings were retained by the lead. This is not proof that the PR is bug-free."
@@ -231,6 +238,8 @@ async def run(store, cid, question, *, client_factory, services_factory, chatgpt
         batched = bool(batches)
         stages = batches or [None]
         planned = len(stages) * (len(panel) + 1) + int(batched)
+        if planned > DISPATCH_LIMIT:
+            raise ValueError("Final Review stage plan exceeds the provider dispatch limit.")
         context = {key: packet[key] for key in ("repo", "pull", "head", "base", "target_base", "hash")}
         manifest_files = [row for page in packet["manifest"] for row in page["files"]]
         inputs = []
@@ -247,19 +256,31 @@ async def run(store, cid, question, *, client_factory, services_factory, chatgpt
                     + len(panel) * (MAX_STAGE_REPORT_BYTES + 400) + 512 > MAX_INPUT_BYTES):
                 raise ValueError("Final Review evidence and request exceed the bounded lead input. No model review was started.")
             inputs.append(data)
+        dispatch_budget = None
         if checkpoint:
             checkpoint.check_revision()
-        yield {"event": "tool", "name": f"Final review · {len(stages)} batches · up to {planned} metered calls", "input": {}}
+            dispatch_budget = DispatchBudget(
+                checkpoint, packet, panel, lead_id, store.connection_fingerprint(config, "github"),
+                [REVIEW_SYSTEM, BATCH_SYSTEM, LEAD_INSTRUCTION, SYNTHESIS_SYSTEM], output_limit,
+            )
+        yield {"event": "tool", "name": f"Final review · {len(stages)} batches · {planned} planned stages", "input": {}}
         usage, by_model = {"input_tokens": 0, "output_tokens": 0}, {}
         receipts = []
         known, known_by_model = set(), {}
         recovered = 0
+        limit_reached = False
         semaphore = asyncio.Semaphore(2)
         progress = asyncio.Queue()
 
-        def dispatch():
+        def reserve_dispatch(db):
+            check()
             if len(receipts) >= planned:
-                raise ValueError("Final Review reached its provider call limit.")
+                raise StageLimit("Final Review reached its per-execution stage limit.")
+            if dispatch_budget:
+                checkpoint.check_revision()
+                dispatch_budget.reserve(db)
+
+        def dispatch():
             receipts.append(False)
             return len(receipts) - 1
 
@@ -311,13 +332,15 @@ async def run(store, cid, question, *, client_factory, services_factory, chatgpt
             if checkpoint:
                 checkpoint.check_revision()
             text, _ = await call(store, profile, prompt, system, client_factory, chatgpt,
-                                 check, origin=origin, on_dispatch=dispatch, on_usage=record_usage)
+                                 check, max_tokens=output_limit, origin=origin, before_dispatch=reserve_dispatch,
+                                 on_dispatch=dispatch, on_usage=record_usage)
             result = validate(text, batch, summary_only)
             if key:
                 checkpoint.save(key, encode(result).decode())
             return result, False
 
         def failure(exc):
+            nonlocal limit_reached
             check()
             if checkpoint:
                 checkpoint.check_revision()
@@ -327,6 +350,9 @@ async def run(store, cid, question, *, client_factory, services_factory, chatgpt
                 return str(exc)
             if isinstance(exc, BudgetStopped):
                 return "Workspace stop budget reached. No provider call was dispatched for this stage."
+            if isinstance(exc, DispatchLimit):
+                limit_reached = True
+                return str(exc)
             if isinstance(exc, TimeoutError):
                 return "Provider timed out."
             if isinstance(exc, ValueError):
@@ -441,8 +467,11 @@ async def run(store, cid, question, *, client_factory, services_factory, chatgpt
             report = aggregate(lead_reports, "Final Review is incomplete. Partial findings require further review.", [lead_status])
         await recheck_snapshot(services, packet, check)
         complete = lead_ok and len(valid) == len(panel)
+        reservations = dispatch_budget.count() if dispatch_budget else len(receipts)
         execution = {"complete": complete, "lead_status": lead_status, "lead_batches": len(lead_reports),
                      "planned_calls": planned, "new_calls": len(receipts), "recovered_calls": recovered,
+                     "dispatch_reservations": reservations, "remaining_dispatch_allowance": DISPATCH_LIMIT - reservations,
+                     "durable_dispatch_budget": dispatch_budget is not None, "dispatch_limit_reached": limit_reached,
                      "unknown_usage_calls": receipts.count(False)}
         comparison = compare(report, results, lead_ok)
         answer = render(report, packet, results, lead, comparison, execution)

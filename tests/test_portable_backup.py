@@ -12,10 +12,12 @@ import sys
 import tempfile
 import unittest
 from contextlib import ExitStack, closing
+from types import SimpleNamespace
 from unittest.mock import patch
 
 from cryptography.fernet import Fernet
 from app.database import connect, plaintext, migrate
+from app.final_review_checkpoints import install as install_final_review
 
 SCRIPT = Path(__file__).resolve().parents[1] / "tools" / "portable_backup.py"
 spec = importlib.util.spec_from_file_location("portable_backup", SCRIPT)
@@ -25,6 +27,18 @@ PASSWORD = "synthetic backup password 123!"
 
 
 class PortableBackupTests(unittest.TestCase):
+    def test_dispatch_reservations_survive_portable_backup_restore(self):
+        self.store("")
+        database = self.data / "app.sqlite3"
+        identity = ("c1", "a" * 64)
+        with closing(sqlite3.connect(database)) as db, db:
+            install_final_review(SimpleNamespace(db=db))
+            db.execute("INSERT INTO final_review_dispatch VALUES (?, ?, 57)", identity)
+        self.export()
+        self.restore()
+        with closing(connect(self.destination / ".data/app.sqlite3", self.keys[""], readonly=True)) as db:
+            self.assertEqual(db.execute("SELECT * FROM final_review_dispatch").fetchall(), [(*identity, 57)])
+
     def test_interrupted_export_can_retry_at_the_same_path(self):
         self.store("")
         with patch.object(migration, "dpapi", self.device(self.old_device)):

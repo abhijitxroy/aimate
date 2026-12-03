@@ -13,7 +13,7 @@ MAX_OUTPUT_BYTES = 100_000
 
 
 async def call(store, profile, prompt, system, client_factory, chatgpt, access_check,
-               *, max_tokens=8192, origin="Final PR review", on_dispatch=None, on_usage=None):
+               *, max_tokens=8192, origin="Final PR review", before_dispatch=None, on_dispatch=None, on_usage=None):
     config = copy.deepcopy(store.config())
     config["ai"] = copy.deepcopy(profile["ai"])
     config["allow_writes"] = False
@@ -35,7 +35,7 @@ async def call(store, profile, prompt, system, client_factory, chatgpt, access_c
         payload = {"model": model, "input": [{"role": "user", "content": prompt}],
                    "instructions": system, "store": False, "stream": True}
         access_check()
-        with Call(store, config, model, origin) as meter:
+        with Call(store, config, model, origin, before_dispatch=before_dispatch) as meter:
             receipt = on_dispatch() if on_dispatch else None
             async with asyncio.timeout(180):
                 async for event in response_events(chatgpt, payload, config["ai"]["account"]):
@@ -65,7 +65,7 @@ async def call(store, profile, prompt, system, client_factory, chatgpt, access_c
             if provider == "bedrock-openai":
                 args["messages"].insert(0, {"role": "system", "content": system})
             access_check()
-            with Call(store, config, model, origin) as meter:
+            with Call(store, config, model, origin, before_dispatch=before_dispatch) as meter:
                 receipt = on_dispatch() if on_dispatch else None
                 async with asyncio.timeout(180):
                     response = await client.messages.create(**args)

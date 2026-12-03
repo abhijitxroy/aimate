@@ -15,6 +15,7 @@ from app.final_review import run
 from app.final_review_batches import citation_lines
 from app.final_review_checkpoints import ReviewCheckpoint
 from app.final_review_evidence import LINE_ENDINGS, validate_report
+from app.final_review_panel import capture, fingerprint, preference, profiles, put_profile, save_preference
 from app.final_review_sources import blob_sha
 from app.store import Store
 from app.usage import save_budget, save_rate
@@ -111,6 +112,31 @@ class LargeFinalReviewTests(unittest.IsolatedAsyncioTestCase):
         self.store.db.close()
         self.store = Store(self.directory.name)
 
+    async def test_maximum_stage_plan_can_finish_on_its_last_allowed_dispatch(self):
+        self.manifest = [{"filename": f"file{i}.py", "status": "added"} for i in range(8)]
+        self.versions = {(row["filename"], HEAD): self.text(f"source_{i}")
+                         for i, row in enumerate(self.manifest)}
+        selection = preference(self.store)
+        for i in range(4):
+            profile = capture(self.store, {"name": f"Reviewer {i}", "scope": "non-intel", "model": f"fixture-{i}"})
+            value = profiles(self.store)[profile["id"]]
+            value["verified"] = fingerprint(value["ai"])
+            put_profile(self.store, profile["id"], value)
+            selection["reviewers"].append(profile["id"])
+        save_preference(self.store, {"reviewers": selection["reviewers"], "lead": selection["lead"]})
+        result = (await self.finish())[-1]["final_review"]
+        self.assertEqual(result["coverage"]["batch_count"], 8)
+        execution = result["execution"]
+        self.assertTrue(execution["complete"])
+        self.assertEqual(execution["planned_calls"], 57)
+        self.assertEqual(execution["new_calls"], 57)
+        self.assertEqual(execution["dispatch_reservations"], 57)
+        self.assertEqual(execution["remaining_dispatch_allowance"], 0)
+        self.assertFalse(execution["dispatch_limit_reached"])
+        self.assertFalse(self.store.rows("SELECT call FROM final_review_calls"))
+        self.reopen()
+        self.assertEqual(self.store.rows("SELECT reservations FROM final_review_dispatch"), [{"reservations": 57}])
+
     async def test_complete_large_snapshot_reviewers_lead_and_saved_coverage(self):
         done = (await self.finish())[-1]
         data = done["final_review"]
@@ -199,6 +225,8 @@ class LargeFinalReviewTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result["usage"], {})
         self.assertEqual(result["final_review"]["execution"]["recovered_calls"], saved)
         self.assertEqual(result["final_review"]["execution"]["unknown_usage_calls"], len(self.calls))
+        self.assertEqual(result["final_review"]["execution"]["dispatch_reservations"],
+                         len(self.store.rows("SELECT id FROM usage_calls")))
 
     async def test_stop_budget_prevents_next_batch_dispatch(self):
         for model in ("model-one", "model-two"):
@@ -207,6 +235,7 @@ class LargeFinalReviewTests(unittest.IsolatedAsyncioTestCase):
         events = await self.finish()
         self.assertEqual(len(self.calls), 1)
         self.assertEqual(len(self.store.rows("SELECT id FROM usage_calls")), 1)
+        self.assertEqual(events[-1]["final_review"]["execution"]["dispatch_reservations"], 1)
         self.assertFalse(events[-1]["completion"]["complete"])
         self.assertTrue(any("budget reached" in reviewer["error"] for reviewer in events[-1]["final_review"]["reviewers"]))
 
@@ -292,6 +321,7 @@ class LargeFinalReviewTests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(final["execution"]["complete"])
         self.assertIn((failed_model, failed_role, failed_input), self.calls)
         self.assertEqual(len(self.store.rows("SELECT id FROM usage_calls")), initial_ledger + len(self.calls))
+        self.assertEqual(final["execution"]["dispatch_reservations"], initial_ledger + len(self.calls))
 
     async def test_changed_head_invalidates_model_batches_but_reuses_unchanged_base_sources(self):
         iterator = self.stream()
@@ -315,6 +345,8 @@ class LargeFinalReviewTests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(final["execution"]["complete"])
         self.assertNotEqual(final["snapshot_hash"], prior_hash)
         self.assertEqual(final["execution"]["recovered_calls"], 0)
+        self.assertEqual(final["execution"]["dispatch_reservations"], len(self.calls))
+        self.assertEqual(len(self.store.rows("SELECT review FROM final_review_dispatch")), 2)
         self.assertTrue(self.downloads)
         self.assertTrue(all(commit == new_head for _, commit in self.downloads))
 
