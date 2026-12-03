@@ -851,7 +851,7 @@ def create_app(store=None, services_factory=Services, client_factory=ai_client, 
         return {"id": cid, "group_id": store.conversation_group(cid), "title": store.rows("SELECT title FROM conversations WHERE id=?", (cid,))[0]["title"], "turns": [{"id": t["id"], "messages": json.loads(t["messages"]), "created": t["created"],
                                     "attachment_previews": [{key: value for key, value in card.items() if key != "edit_data"}
                                                             for card in preview_rows.get(t["id"], [])],
-                                    "usage": json.loads(t["metadata"]) if t["metadata"] else None} for t in turns],
+                                    "usage": reply_regeneration.public_usage(t["metadata"])} for t in turns],
                 "actions": conversation_actions(cid)}
 
     def conversation_actions(cid):
@@ -1050,7 +1050,7 @@ def create_app(store=None, services_factory=Services, client_factory=ai_client, 
             question = regeneration.question
             if len(regeneration.images) > limits["images"] or len(regeneration.images) + len(regeneration.documents) > limits["attachments"]:
                 raise ValueError("The original attachments exceed the current chat limits.")
-        prompt = question.partition(reply_regeneration.MANIFEST_PREFIX)[0] if regeneration else question
+        prompt = regeneration.prompt if regeneration else question
         if not isinstance(prompt, str) or not prompt.strip() or len(prompt) > limits["question_chars"]:
             raise ValueError(f"Question must have 1–{limits['question_chars']:,} characters")
         attachment_meta = body.get("attachments", [])
@@ -1111,6 +1111,7 @@ def create_app(store=None, services_factory=Services, client_factory=ai_client, 
                 original_check()
                 chat_store.check()
 
+        original_prompt = prompt
         try:
             access_check()
             if regeneration:
@@ -1132,6 +1133,7 @@ def create_app(store=None, services_factory=Services, client_factory=ai_client, 
                         card["office_preview"] = preview
                 document_cards.append(card)
             attachment_meta = document_cards
+            manifest = list({item["id"]: item for item in manifest}.values())
             if manifest:
                 question += reply_regeneration.MANIFEST_PREFIX + json.dumps(manifest,ensure_ascii=False)
         except BaseException:
@@ -1150,6 +1152,7 @@ def create_app(store=None, services_factory=Services, client_factory=ai_client, 
             selected_model = turn_config.get("ai", {}).get("analysis_model") if model_mode in {"analysis", "auto-quality"} else turn_config.get("ai", {}).get("model")
             if manual_model:
                 selected_model = manual_model
+            turn_store = chat_store
             try:
                 if demo:
                     from app.demo import run_demo_turn
@@ -1158,6 +1161,10 @@ def create_app(store=None, services_factory=Services, client_factory=ai_client, 
                     if not local_model and store.config().get("ai", {}).get("provider") == "chatgpt":
                         require_local_chatgpt()
                     turn_store = regeneration or chat_store
+                    if not regeneration and chat_store is store and not local_model and template_mode != "final-review":
+                        turn_store = reply_regeneration.Capture(store, cid, turn_config, original_prompt, manifest,
+                                                               documents, attachment_meta, image_cards,
+                                                               image_blocks, display_question)
                     if local_model:
                         from app.local_ai import LocalStore
                         turn_store = LocalStore(chat_store,local_model)
@@ -1178,7 +1185,8 @@ def create_app(store=None, services_factory=Services, client_factory=ai_client, 
                                         display_question=display_question)
                         chat_store.turns[-1]["usage"] = metadata
                         chat_store.turns[-1]["attachment_previews"] = image_cards
-                    if event["event"] == "done" and chat_store is store and (attachment_meta or image_cards):
+                    if (event["event"] == "done" and chat_store is store and (attachment_meta or image_cards)
+                            and not isinstance(turn_store, reply_regeneration.Capture)):
                         latest = store.rows("SELECT id FROM turns WHERE conversation=? ORDER BY id DESC LIMIT 1", (cid,))
                         if latest:
                             turn_id = latest[0]["id"]

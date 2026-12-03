@@ -25,13 +25,20 @@ still be lower than the workspace limits.
 For a saved reply, use the Askbar model selector and choose **Regenerate with
 selected model** beneath the reply. AiMate keeps the original question, reply
 and attachments. The alternative is expandable beneath the original. It uses
-read-only tools and can incur additional provider usage. Reposting the same
-request ID does not start another provider call, including after an interrupted
-stream or a failed save. Starting a new attempt explicitly sends a new request.
+only the original chat context and authorized attachment reads. It can incur
+additional provider usage. AiMate records a
+stable attempt before dispatch. After an interrupted stream, **Check last
+regeneration** looks up the saved result before allowing an explicitly new
+attempt. Each call has its own durable ID. Its usage ledger entry and
+accounting status commit together, independently of the alternative reply.
+A provider charge that cannot be observed or committed remains unknown; the
+provider APIs do not guarantee exactly-once billing or expose enough data to
+recover every interrupted charge. AiMate does not automatically redispatch it.
 
 Regeneration is unavailable in temporary chats, showcase and demo, and cannot
-replace a Final Review. An older image-only preview may lack its replay bytes.
-If the original attachment is unavailable, the request stops before calling
-AI. Set `AIMATE_REPLY_REGENERATION_ENABLED=0` to hide the action without losing
+replace a Final Review. New replies save the replay prompt, attachment digests
+and encrypted image data with the original turn. Missing or changed input
+stops regeneration before calling AI. Older turns without a verifiable input binding must be resubmitted with
+their original question and any files. Set `AIMATE_REPLY_REGENERATION_ENABLED=0` to hide the action without losing
 saved alternatives. Cross-process regeneration uses the same local workspace
 filesystem; shared multi-host workers are outside the verified setup.

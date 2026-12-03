@@ -2440,6 +2440,32 @@ class BrowserRegressionTests(unittest.TestCase):
         self.expect(alternative).to_have_count(1)
         self.expect(self.page.get_by_role("button", name="Regenerate with selected model")).to_have_count(1)
 
+    def test_regeneration_transport_failure_reconciles_before_new_dispatch(self):
+        self.page.locator("#newChat").click()
+        self.page.locator("#modelMode").select_option("standard")
+        self.page.locator("#question").fill("Recover this saved reply")
+        self.page.locator("#send").click()
+        self.expect(self.page.locator("#activity")).to_have_text("Answer complete")
+        self.page.reload()
+        attempts = []
+
+        def lose_response(route):
+            payload = route.request.post_data_json
+            if "regeneration" not in payload:
+                route.continue_()
+                return
+            attempts.append(payload["regeneration"]["id"])
+            result = route.fetch()
+            self.assertEqual(result.status, 200)
+            self.assertIn('"event": "done"', result.text())
+            route.abort()
+
+        self.page.route("**/api/chat", lose_response)
+        self.page.get_by_role("button", name="Regenerate with selected model").click()
+        self.page.get_by_role("button", name="Check last regeneration").click()
+        self.expect(self.page.locator("#messages summary").filter(has_text="Alternative reply")).to_have_count(1)
+        self.assertEqual(len(attempts), 1)
+
     def test_uploaded_office_previews_navigate_and_survive_reload(self):
         from office_fixtures import FIXTURES
 

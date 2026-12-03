@@ -284,7 +284,7 @@ class Store:
             size += length
         return [message for turn in messages for message in turn]
 
-    def save_turn(self, cid, messages, metadata=None, *, before_commit=None):
+    def save_turn(self, cid, messages, metadata=None, *, before_commit=None, previews=None):
         from app.memory import readable_text
         with self.lock, self.db:
             next_id = self.db.execute("SELECT max(coalesce((SELECT max(id) FROM turns),0),"
@@ -295,6 +295,9 @@ class Store:
                             (readable_text(messages), cid, cur.lastrowid))
             if metadata:
                 self.db.execute("INSERT INTO turn_usage VALUES (?,?)", (cur.lastrowid, json.dumps(metadata)))
+            if previews:
+                encrypted = self.cipher.encrypt(json.dumps(previews).encode()).decode()
+                self.db.execute("INSERT INTO attachment_previews VALUES (?,?)", (cur.lastrowid, encrypted))
             from app.context_brief import record
             record(self, cid, messages)
             from app.conversation_identity import initialize

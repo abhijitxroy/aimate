@@ -1,13 +1,15 @@
 """Account for model requests, including interrupted calls, without storing prompts."""
 import time
 import secrets
+from types import SimpleNamespace
 from app.usage import record, enforce_budget
 
 
 class Call:
     def __init__(self, store, config, model, origin):
         self.store, self.config, self.model, self.origin = store, config, model, origin
-        self.ident = secrets.token_hex(16)
+        self.replay = "_regeneration" in config
+        self.ident = store.usage_call_id() if self.replay else secrets.token_hex(16)
         self.reported = False
 
     def __enter__(self):
@@ -18,6 +20,9 @@ class Call:
         return self
 
     def complete(self, response):
+        if self.replay:
+            self.complete_replay(response)
+            return
         incoming = response.get("usage") if isinstance(response, dict) else getattr(response, "usage", None)
         if incoming is None:
             return
@@ -28,9 +33,34 @@ class Call:
         self.reported = True
         self.store.execute("UPDATE usage_calls SET status='reported' WHERE id=?", (self.ident,))
 
+    def complete_replay(self, response):
+        incoming = response.get("usage") if isinstance(response, dict) else getattr(response, "usage", None)
+        if incoming is None:
+            return
+        if hasattr(incoming, "model_dump"):
+            incoming = incoming.model_dump(exclude_unset=True)
+        elif not isinstance(incoming, dict):
+            incoming = vars(incoming) if hasattr(incoming, "__dict__") else {}
+        model = (response.get("model") if isinstance(response, dict) else getattr(response, "model", None)) or self.model
+        # The dispatch reservation and its ledger transaction share a durable
+        # call ID. A failed transaction leaves the call visible as unknown.
+        with self.store.lock, self.store.db as db:
+            db.execute("BEGIN IMMEDIATE")
+            row = db.execute("SELECT status FROM usage_calls WHERE id=?", (self.ident,)).fetchone()
+            if row is None:
+                raise RuntimeError("Regeneration usage reservation is unavailable.")
+            if row[0] == "reported":
+                self.reported = True
+                return
+            previous = db.total_changes
+            result = record(SimpleNamespace(execute=db.execute), self.config, model, incoming, self.origin)
+            self.reported = result if result is not None else db.total_changes > previous
+            db.execute("UPDATE usage_calls SET status=?, model=? WHERE id=?",
+                       ("reported" if self.reported else "usage unavailable", model, self.ident))
+
     def __exit__(self, kind, value, traceback):
         if kind and not self.reported:
-            self.store.execute("UPDATE usage_calls SET status='failed / usage unavailable' WHERE id=?", (self.ident,))
+            self.store.execute("UPDATE usage_calls SET status='failed / usage unavailable' WHERE id=? AND status!='reported'", (self.ident,))
 
 
 class MeteredClient:

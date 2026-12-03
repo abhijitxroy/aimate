@@ -955,13 +955,40 @@ function renderRegeneration(bot, turn, conversationId) {
   const status = element("p", "hint");
   status.setAttribute("role", "status");
   bot.root.append(button, status);
+  const storageKey = `regeneration:${conversationId}:${turn.id}`;
+  let previousId = sessionStorage.getItem(storageKey);
+  if (previousId && turn.usage?.regenerations?.[previousId]?.status === "saved") {
+    sessionStorage.removeItem(storageKey);
+    previousId = null;
+  }
+  if (previousId) button.textContent = "Check last regeneration";
   button.onclick = async () => {
     if (regeneratePending || cid !== conversationId) return;
+    if (previousId) {
+      regeneratePending = button.disabled = true;
+      try {
+        const current = await api(`/api/conversations/${conversationId}`);
+        const attempt = current.turns.find(item => item.id === turn.id)?.usage?.regenerations?.[previousId];
+        if (attempt?.status === "saved") {
+          sessionStorage.removeItem(storageKey);
+          await loadConversation(conversationId, $("#chatTitle").textContent, navigationVersion);
+        } else if (window.confirm("No alternative reply is confirmed. The earlier attempt may have incurred usage. Allow a new attempt?")) {
+          sessionStorage.removeItem(storageKey);
+          previousId = null;
+          button.textContent = "Regenerate with selected model";
+          status.textContent = "Start a new attempt when ready.";
+        }
+      } catch (error) { status.textContent = error.message; }
+      finally { regeneratePending = button.disabled = false; }
+      return;
+    }
     const picker = $("#modelMode");
     const model = picker.selectedOptions[0]?.dataset.manualModel;
     const mode = model ? "manual" : picker.value;
     const request = {turn_id: turn.id, id: crypto.randomUUID().replaceAll("-", "")};
     const version = navigationVersion;
+    previousId = request.id;
+    sessionStorage.setItem(storageKey, request.id);
     regeneratePending = button.disabled = true;
     status.textContent = "Generating an alternative reply…";
     try {
@@ -969,7 +996,13 @@ function renderRegeneration(bot, turn, conversationId) {
         "Content-Type": "application/json", "X-CSRF-Token": csrf,
       }, body: JSON.stringify({conversation: conversationId, regeneration: request, model_mode: mode,
         ...(model ? {manual_model: model} : {})})});
-      if (!result.ok) throw new Error((await result.json()).detail || "Regeneration could not start.");
+      if (!result.ok) {
+        if (result.status < 500 && result.status !== 409) {
+          sessionStorage.removeItem(storageKey);
+          previousId = null;
+        }
+        throw new Error((await result.json()).detail || "Regeneration could not start.");
+      }
       const reader = result.body.pipeThrough(new TextDecoderStream()).getReader();
       let pending = "", saved = false;
       while (true) {
@@ -985,13 +1018,17 @@ function renderRegeneration(bot, turn, conversationId) {
           if (event.event === "done") saved = true;
         }
       }
+      if (saved) sessionStorage.removeItem(storageKey);
       if (saved && version === navigationVersion && cid === conversationId) {
         await loadConversation(conversationId, $("#chatTitle").textContent, version);
       } else if (status.textContent === "Generating an alternative reply…") {
         status.textContent = "No alternative reply was confirmed. Reload the chat to see its saved status.";
       }
     } catch (error) { status.textContent = error.message; }
-    finally { regeneratePending = button.disabled = false; }
+    finally {
+      if (previousId && sessionStorage.getItem(storageKey)) button.textContent = "Check last regeneration";
+      regeneratePending = button.disabled = false;
+    }
   };
 }
 

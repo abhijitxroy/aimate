@@ -161,7 +161,8 @@ implementation and verification work.
 Batch 04 adds owner-configurable bounded limits and saved, read-only alternative
 replies. See [Chat limits and reply regeneration](docs/chat-limits-and-regeneration.md)
 for defaults, provider coverage and replay safeguards. Live provider validation
-remains open.
+remains open. Batch 05 adds verified replay inputs and interrupted-response
+reconciliation. External provider billing and multi-host validation remain open.
 
 ## Planning estimates
 

@@ -73,7 +73,9 @@ class ChatPolicyTests(unittest.TestCase):
         other = save(self.store, self.cid, [{**files[0], "name": "private.txt"}])
         original = [{"role": "user", "content": "Original question" + MANIFEST_PREFIX + json.dumps(manifest)},
                     {"role": "assistant", "content": "Original answer"}]
-        self.store.save_turn(self.cid, original, {"usage": {"input_tokens": 3}})
+        from app.reply_regeneration import Capture
+        Capture(self.store, self.cid, {}, "Original question", manifest, files, [], [], [], "Original question").save_turn(
+            self.cid, original, {"usage": {"input_tokens": 3}})
         turn_id = self.store.rows("SELECT id FROM turns")[0]["id"]
         body = {"conversation": self.cid, "regeneration": {"turn_id": turn_id, "id": "a" * 32}}
         calls = []
@@ -105,9 +107,14 @@ class ChatPolicyTests(unittest.TestCase):
         self.assertEqual((attempt["text"], attempt["status"], attempt["usage"]["usage"]["input_tokens"]), ("Alternative", "saved", 2))
         self.assertEqual(len(self.store.rows("SELECT id FROM documents")), 2)
 
+    def save_replayable_text_turn(self, question, answer):
+        from app.reply_regeneration import Capture
+
+        Capture(self.store, self.cid, {}, question, [], [], [], [], [], question).save_turn(self.cid,
+            [{"role": "user", "content": question}, {"role": "assistant", "content": answer}])
+
     def test_interruption_concurrency_and_lost_save_do_not_replay_id(self):
-        self.store.save_turn(self.cid, [{"role": "user", "content": "Question"},
-                                       {"role": "assistant", "content": "Original"}])
+        self.save_replayable_text_turn("Question", "Original")
         ident = self.store.rows("SELECT id FROM turns")[0]["id"]
 
         async def exercise():
@@ -152,3 +159,161 @@ class ChatPolicyTests(unittest.TestCase):
                 self.assertEqual(set(json.loads(rows[0]["metadata"])["regenerations"]), {"b" * 32, "d" * 32})
 
         asyncio.run(exercise())
+
+    def test_replay_attachment_preflight_and_literal_prompt_limit(self):
+        from app.documents import MANIFEST_PREFIX, save
+        from app.reply_regeneration import Capture, REPLAY_KEY
+
+        prompt = "Explain this literal quote" + MANIFEST_PREFIX + "example"
+        document = {"name": "notes.txt", "size": 5, "kind": "text", "text": "notes", "notice": ""}
+        manifest = save(self.store, self.cid, [document])
+        capture = Capture(self.store, self.cid, {}, prompt, manifest, [document], [], [], [], prompt)
+        capture.save_turn(self.cid, [{"role": "user", "content": prompt}, {"role": "assistant", "content": "Answer"}])
+        row = self.store.rows("SELECT * FROM turn_usage")[0]
+        request = {"conversation": self.cid, "regeneration": {"turn_id": row["turn"], "id": "e" * 32}}
+        def send():
+            return self.client.post("/api/chat", json=request)
+        document_id = manifest[0]["id"]
+        with patch("app.main.run_turn") as dispatch:
+            self.assertEqual(self.save_limits(question_chars=30).status_code, 200)
+            self.assertEqual(send().status_code, 400)
+            self.assertEqual(self.save_limits().status_code, 200)
+            original = self.store.rows("SELECT encrypted FROM documents WHERE id=?", (document_id,))[0]["encrypted"]
+            for value in ("invalid ciphertext", self.store.cipher.encrypt(b"changed").decode()):
+                self.store.execute("UPDATE documents SET encrypted=? WHERE id=?", (value, document_id))
+                self.assertEqual(send().status_code, 409)
+            other = self.store.new_conversation()
+            self.store.execute("UPDATE documents SET encrypted=?, conversation=? WHERE id=?", (original, other, document_id))
+            self.assertEqual(send().status_code, 409)
+            self.assertEqual(self.client.post("/api/chat", json={**request, "conversation": other}).status_code, 404)
+            self.store.execute("UPDATE documents SET conversation=? WHERE id=?", (self.cid, document_id))
+            metadata = json.loads(row["metadata"])
+            metadata[REPLAY_KEY]["manifest"].append(manifest[0])
+            self.store.execute("UPDATE turn_usage SET metadata=? WHERE turn=?", (json.dumps(metadata), row["turn"]))
+            self.assertEqual(send().status_code, 409)
+            self.store.execute("UPDATE turn_usage SET metadata=? WHERE turn=?", (row["metadata"], row["turn"]))
+            self.store.execute("DELETE FROM documents WHERE id=?", (document_id,))
+            self.assertEqual(send().status_code, 409)
+            self.store.execute("UPDATE turn_usage SET metadata=? WHERE turn=?", (json.dumps({"attachments": [document]}), row["turn"]))
+            self.assertEqual(send().status_code, 409)
+            dispatch.assert_not_called()
+
+    def test_metered_regeneration_commits_counters_once_and_retries_failed_transaction(self):
+        from app.reply_regeneration import Regeneration
+        from app.usage_meter import Call, record
+
+        self.save_replayable_text_turn("Question", "Original")
+        turn = self.store.rows("SELECT id FROM turns")[0]["id"]
+        replay = Regeneration(self.store, self.cid, {"turn_id": turn, "id": "d" * 32})
+        response = {"model": "fixture", "usage": {"input_tokens": 5, "output_tokens": 7}}
+
+        def interrupted(*args):
+            record(*args)
+            raise OSError("interrupted before ledger transaction committed")
+
+        with Call(replay, replay.config(), "fixture", "Reply regeneration") as call:
+            with patch("app.usage_meter.record", interrupted), self.assertRaises(OSError):
+                call.complete(response)
+            self.assertEqual(self.store.rows("SELECT * FROM usage_events"), [])
+            self.assertEqual(self.store.rows("SELECT status FROM usage_calls")[0]["status"], "incomplete")
+            call.complete(response)
+            reopened = Regeneration(self.store, self.cid, {"turn_id": turn, "id": "d" * 32})
+            another = Call(reopened, reopened.config(), "fixture", "Reply regeneration")
+            self.assertEqual(another.ident, call.ident)
+            another.complete(response)
+            self.assertEqual(len(self.store.rows("SELECT id FROM usage_events")), 1)
+        with Call(replay, replay.config(), "fixture", "Reply regeneration") as distinct:
+            distinct.complete(response)
+        self.assertEqual(len(self.store.rows("SELECT id FROM usage_events")), 2)
+        self.assertEqual({row["status"] for row in self.store.rows("SELECT status FROM usage_calls")}, {"reported"})
+
+    def test_corrupt_or_missing_image_is_rejected_before_dispatch(self):
+        import base64
+        from io import BytesIO
+        from PIL import Image
+
+        raw = BytesIO()
+        Image.new("RGB", (2, 2)).save(raw, "PNG")
+
+        async def answer(store, cid, question, **options):
+            self.assertEqual(len(options["images"]), 1)
+            store.save_turn(cid, [{"role": "user", "content": question}, {"role": "assistant", "content": "Answer"}])
+            yield {"event": "done"}
+
+        with patch("app.main.run_turn", answer):
+            response = self.client.post("/api/chat", json={"conversation": self.cid, "question": "Original",
+                "images": [{"name": "tiny.png", "data": base64.b64encode(raw.getvalue()).decode()}]})
+            self.assertIn('"event": "done"', response.text)
+            turn = self.store.rows("SELECT id FROM turns")[0]["id"]
+        stored = self.store.rows("SELECT encrypted FROM attachment_previews WHERE turn=?", (turn,))[0]["encrypted"]
+        for preview in ("bad Fernet token", self.store.cipher.encrypt(b"[]").decode()):
+            self.store.execute("UPDATE attachment_previews SET encrypted=? WHERE turn=?", (preview, turn))
+            with patch("app.main.run_turn") as dispatch:
+                response = self.client.post("/api/chat", json={"conversation": self.cid,
+                    "regeneration": {"turn_id": turn, "id": "3" * 32}})
+                self.assertEqual(response.status_code, 409)
+                dispatch.assert_not_called()
+        self.store.execute("UPDATE attachment_previews SET encrypted=? WHERE turn=?", (stored, turn))
+        result = self.client.get(f"/api/conversations/{self.cid}").json()["turns"][0]
+        self.assertNotIn("edit_data", result["attachment_previews"][0])
+        self.assertNotIn("_reply_input", result["usage"])
+
+    def test_ledger_survives_failed_completion_and_distinct_attempt_can_dispatch(self):
+        from app.usage_meter import Call
+
+        self.save_replayable_text_turn("Original", "Answer")
+        turn = self.store.rows("SELECT id FROM turns")[0]["id"]
+        calls = []
+
+        async def answer(store, cid, question, **kwargs):
+            with Call(store, store.config(), "fixture", "Reply regeneration") as call:
+                calls.append(call.ident)
+                call.complete({"usage": {"input_tokens": 2, "output_tokens": 3}})
+            store.save_turn(cid, [{"role": "assistant", "content": "Alternative"}])
+            yield {"event": "done"}
+
+        def request(ident):
+            return self.client.post("/api/chat", json={"conversation": self.cid,
+                "regeneration": {"turn_id": turn, "id": ident * 32}})
+
+        with patch("app.main.run_turn", answer):
+            with patch("app.reply_regeneration.Regeneration.finish", side_effect=OSError):
+                self.assertIn('"event": "error"', request("7").text)
+            self.assertEqual(request("7").status_code, 409)
+            self.assertIn('"event": "done"', request("8").text)
+        self.assertEqual(len(set(calls)), 2)
+        self.assertEqual(len(self.store.rows("SELECT * FROM usage_events")), 2)
+        self.assertEqual(len(self.store.rows("SELECT * FROM turns")), 1)
+
+
+    def test_concurrent_store_instances_complete_same_usage_reservation_once(self):
+        from concurrent.futures import ThreadPoolExecutor
+        from app.reply_regeneration import Regeneration
+        from app.usage_meter import Call
+
+        self.save_replayable_text_turn("Question", "Answer")
+        turn = self.store.rows("SELECT id FROM turns")[0]["id"]
+        other_store = Store(self.directory.name)
+        self.addCleanup(other_store.db.close)
+        request = {"turn_id": turn, "id": "f" * 32}
+        first, second = (Regeneration(store, self.cid, request) for store in (self.store, other_store))
+        response = {"usage": {"input_tokens": 5, "output_tokens": 7}}
+        with Call(first, first.config(), "fixture", "Reply regeneration") as reservation:
+            duplicate = Call(second, second.config(), "fixture", "Reply regeneration")
+            self.assertEqual(reservation.ident, duplicate.ident)
+            with ThreadPoolExecutor(2) as workers:
+                list(workers.map(lambda call: call.complete(response), (reservation, duplicate)))
+        self.assertEqual(len(self.store.rows("SELECT id FROM usage_events")), 1)
+        self.assertEqual(self.store.rows("SELECT status FROM usage_calls")[0]["status"], "reported")
+
+
+    def test_replay_tool_scope_cannot_expand_after_settings_change(self):
+        from app.agent import tools_for
+
+        self.save_replayable_text_turn("Question", "Answer")
+        from app.reply_regeneration import Regeneration
+        turn_id = self.store.rows("SELECT id FROM turns")[0]["id"]
+        replay = Regeneration(self.store, self.cid, {"turn_id": turn_id, "id": "4" * 32})
+        config = {**replay.config(), "_role": "admin", "_local_access": True,
+                  "_vault_ai_access": True, "allow_writes": True}
+        self.assertEqual({tool["name"] for tool in tools_for(config)}, {"read_attachment"})

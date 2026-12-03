@@ -195,6 +195,8 @@ def tools_for(config):
     quality = [QUALITY_TOOL] if config.get("_quality_kind") and quality_enabled() else []
     local = [LOCAL_TOOL] if local_evidence_enabled(config) else []
     knowledge = KNOWLEDGE_TOOLS if knowledge_enabled(config) else []
+    if "_regeneration" in config:
+        return DOCUMENT_TOOLS + quality
     if config.get("_private"):
         return TOOLS[:1] + REVIEW_TOOLS + DOCUMENT_TOOLS + discovery + search + quality + local
     admin_tools = ([REPOSITORY_TOOL] + ([VAULT_TOOL] if config.get("_vault_ai_access") else [])) if config.get("_role", "admin") == "admin" else []
@@ -392,11 +394,12 @@ async def run_turn(store, cid, question, *, client_factory=ai_client, services_f
     messages.append({"role": "user", "content": [{"type": "text", "text": question}, *(images or [])] if images else question})
     start = len(messages) - 1
     # Include action outcomes so a follow-up can continue after confirmation.
-    outcomes = store.rows("SELECT id,operation,status,result FROM actions WHERE conversation=? ORDER BY created DESC LIMIT 12", (cid,))
+    replay = "_regeneration" in config
+    outcomes = [] if replay else store.rows("SELECT id,operation,status,result FROM actions WHERE conversation=? ORDER BY created DESC LIMIT 12", (cid,))
     scope = {name: {k: v for k, v in config.get(name, {}).items() if k not in {"token", "api_key"}}
              for name in ("github", "jira", "jenkins")}
-    context_reference = "" if config.get("_private") else scrub(memory_context(store, cid, question), config)
-    system = SYSTEM + action_capabilities(config) + context_reference + "\nConfigured sources:\n" + json.dumps(scope) + "\nRecent proposal outcomes:\n" + json.dumps(outcomes)
+    context_reference = "" if replay or config.get("_private") else scrub(memory_context(store, cid, question), config)
+    system = "Replay the saved answer using the original input and authorized attachments only." if replay else SYSTEM + action_capabilities(config) + context_reference + "\nConfigured sources:\n" + json.dumps(scope) + "\nRecent proposal outcomes:\n" + json.dumps(outcomes)
     if config.get("_local_ai"):
         system += "\nLocal inference: saved context and cached snapshots may be stale. Use service tools for live facts only when their network is reachable; clearly report failed access. Do not claim offline access to current remote data. Keep the reply concise; report verified findings and unfinished scope explicitly."
     from app.analysis_styles import instruction
@@ -407,7 +410,7 @@ async def run_turn(store, cid, question, *, client_factory=ai_client, services_f
     knowledge_reader = KnowledgeIndex(store, config, access_check)
     system += quality_instruction(quality.kind)
     from app.investigation_workspace import context as investigation_context
-    if not config.get("_private"):
+    if not replay and not config.get("_private"):
         system += scrub(investigation_context(store, cid, question), config)
     services = services_factory(config)
     jenkins_checkpoints = JenkinsCheckpoints(store, cid, config, services) if jenkins_evidence_tools(config) else None
@@ -559,7 +562,7 @@ async def run_turn(store, cid, question, *, client_factory=ai_client, services_f
                 completed = True
                 break
             results = []
-            prefetched = None if supplied else await prefetch_reads(calls, services, evidence)
+            prefetched = None if replay or supplied else await prefetch_reads(calls, services, evidence)
             for call_index, call in enumerate(calls):
                 if access_check:
                     access_check()
@@ -721,9 +724,10 @@ async def _run_chatgpt_turn(store, cid, question, connection, services_factory, 
     saved = [{"role": "user", "content": question}]
     scope = {name: {k: v for k, v in config.get(name, {}).items() if k not in {"token", "api_key"}}
              for name in ("github", "jira", "jenkins")}
-    outcomes = store.rows("SELECT id,operation,status,result FROM actions WHERE conversation=? ORDER BY created DESC LIMIT 12", (cid,))
-    context_reference = "" if config.get("_private") else scrub(memory_context(store, cid, question), config)
-    instructions = SYSTEM + action_capabilities(config) + context_reference + "\nConfigured sources:\n" + json.dumps(scope) + "\nRecent proposal outcomes:\n" + json.dumps(outcomes)
+    replay = "_regeneration" in config
+    outcomes = [] if replay else store.rows("SELECT id,operation,status,result FROM actions WHERE conversation=? ORDER BY created DESC LIMIT 12", (cid,))
+    context_reference = "" if replay or config.get("_private") else scrub(memory_context(store, cid, question), config)
+    instructions = "Replay the saved answer using the original input and authorized attachments only." if replay else SYSTEM + action_capabilities(config) + context_reference + "\nConfigured sources:\n" + json.dumps(scope) + "\nRecent proposal outcomes:\n" + json.dumps(outcomes)
     from app.analysis_styles import instruction
     instructions += instruction(store,question,template_mode,config)
     config["_quality_kind"] = quality_kind(question, template_mode)
@@ -732,7 +736,7 @@ async def _run_chatgpt_turn(store, cid, question, connection, services_factory, 
     knowledge_reader = KnowledgeIndex(store, config, access_check)
     instructions += quality_instruction(quality.kind)
     from app.investigation_workspace import context as investigation_context
-    if not config.get("_private"):
+    if not replay and not config.get("_private"):
         instructions += scrub(investigation_context(store, cid, question), config)
     tools = tools_for(config)
     from app.supplied_scope import prepare as supplied_scope
@@ -907,7 +911,7 @@ async def _run_chatgpt_turn(store, cid, question, connection, services_factory, 
                    "quality": quality.metadata(), **({"output_retries": output_retries} if output_retries else {})}
             return
         results = []
-        prefetched = None if supplied else await prefetch_reads(calls, services, evidence, responses=True)
+        prefetched = None if replay or supplied else await prefetch_reads(calls, services, evidence, responses=True)
         for call_index, call in enumerate(calls):
             if access_check:
                 access_check()
