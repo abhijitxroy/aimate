@@ -112,10 +112,14 @@ def _monthly_snapshot(store, month=None):
             "budget": budget, "exceeded": exceeded, "budget_status": status}
 
 
-def enforce_budget(store):
-    info = monthly(store)
+class BudgetStopped(ValueError):
+    """The known monthly spend reached the workspace stop limit."""
+
+
+def enforce_budget(store, *, in_transaction=False):
+    info = _monthly_snapshot(store) if in_transaction else monthly(store)
     if info["exceeded"] and info["budget"]["mode"] == "stop":
-        raise ValueError("AiMate monthly estimated budget reached. Review Usage & billing to change your budget.")
+        raise BudgetStopped("AiMate monthly estimated budget reached. Review Usage & billing to change your budget.")
 
 
 def coverage(subtotal, unpriced, missing):
@@ -124,24 +128,29 @@ def coverage(subtotal, unpriced, missing):
     return "partial" if unpriced or missing else "complete"
 
 
-def record(store, config, model, incoming, origin="Chat"):
-    if not incoming:
-        return False
-    provider = config.get("ai", {}).get("provider", "anthropic")
-    if provider == "ollama":
-        store.execute("INSERT OR IGNORE INTO usage_rates VALUES (?,?,?,?,?)", (model, 0, 0, 0, 0))
+def normalize_tokens(provider, incoming):
     tokens = {key: incoming[key] for key in TOKEN_RATES if counter(incoming.get(key))}
     invalid = {key: "null" if incoming[key] is None else "invalid" for key in TOKEN_RATES
                if key in incoming and key not in tokens}
     details = incoming.get("input_tokens_details")
     cache = details.get("cached_tokens") if isinstance(details, dict) else None
-    inclusive = provider in {"bedrock-openai", "chatgpt"} or "input_tokens_details" in incoming
-    if inclusive:
+    responses = provider in {"bedrock-openai", "chatgpt"}
+    if responses and not any(key in incoming for key in ("input_tokens", "output_tokens", "input_tokens_details")):
+        return {}
+    if responses:
+        # Responses reports aggregate input and a nested cache partition.
+        # Discard conflicting flat fields (Messages counters) for this schema.
+        for key in ("cache_read_input_tokens", "cache_creation_input_tokens"):
+            tokens.pop(key, None)
+        for key in ("input_tokens", "output_tokens"):
+            if key not in incoming and incoming:
+                invalid[key] = "missing"
+    if responses or "input_tokens_details" in incoming:
         prompt = tokens.get("input_tokens")
         if prompt is not None and counter(cache) and cache <= prompt and "cache_read_input_tokens" not in tokens:
             tokens["cache_read_input_tokens"] = cache
             tokens["input_tokens"] -= cache
-        elif prompt != 0 or "input_tokens_details" in incoming or "cache_read_input_tokens" in tokens:
+        elif (incoming and responses) or prompt != 0 or "input_tokens_details" in incoming or "cache_read_input_tokens" in tokens:
             invalid["cache_partition"] = cache_issue(incoming, "input_tokens_details")
             if prompt is None and counter(cache) and "cache_read_input_tokens" not in tokens:
                 tokens["cache_read_input_tokens"] = cache
@@ -153,10 +162,20 @@ def record(store, config, model, incoming, origin="Chat"):
         reason = incoming.get(indicator)
         if reason in ("missing", "null", "invalid", "unverified"):
             invalid.setdefault(name, reason)
-    if not tokens and not invalid:
-        return False
     if invalid:
         tokens["_incomplete"] = invalid
+    return tokens
+
+
+def record(store, config, model, incoming, origin="Chat"):
+    if not incoming:
+        return False
+    provider = config.get("ai", {}).get("provider", "anthropic")
+    if provider == "ollama":
+        store.execute("INSERT OR IGNORE INTO usage_rates VALUES (?,?,?,?,?)", (model, 0, 0, 0, 0))
+    tokens = normalize_tokens(provider, incoming)
+    if not tokens:
+        return False
     tokens["_reported_fields"] = True
     store.execute("INSERT INTO usage_events VALUES (?,?,?,?,?,?)",
                   (secrets.token_hex(16), time.time(), provider, model, json.dumps(tokens), origin))

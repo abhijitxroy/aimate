@@ -66,6 +66,57 @@ are excluded when no explicit credential identity is saved. Reused results
 make no new provider call. The usage badge for the recovered turn reflects
 new calls on that attempt, and earlier billable calls remain in usage history.
 
-A request can repeat if the provider completed it before the validated
-response reached durable storage. Hosted and live provider validation is
-tracked separately from the local recovery fixtures.
+AiMate checks the workspace's monthly stop budget, then commits the review's
+dispatch reservation and incomplete usage record in one database transaction
+before invoking the provider. The saved review can reserve at most 57
+dispatches across retries and application restarts. A timeout or lost response
+still uses a slot. If the process stops after committing a reservation but
+before the outbound request can be confirmed, the slot stays consumed.
+Reusing a validated response uses no slot. A rejected dispatch creates no
+usage record.
+
+The ledger stores a count and a hashed identity in the encrypted workspace
+database. The identity binds the conversation, repository and PR, full frozen
+snapshot, reviewer profiles, lead, authorized GitHub connection, prompt
+contract and output limit. Rewording the request, changing the case of the
+GitHub repository in its URL, or clearing expired responses does not reset
+the count. The counter survives portable backup and restore,
+remains after a completed review clears its responses, and is removed with
+the chat. Dispatches made before the ledger existed cannot be matched
+retroactively. Private chats and saved chats with call recovery disabled
+use a per-execution bound and cannot recover the cumulative count.
+
+The report distinguishes planned stages, new dispatches, recovered stages,
+cumulative reservations, remaining allowance, and unavailable or incomplete
+usage for the current execution. If the ceiling prevents an unfinished stage
+from dispatching, the review remains incomplete and retains its validated
+work and reported usage. Hosted and live provider validation are tracked
+separately from the local recovery fixtures.
+
+## Bounded Final Review batches
+
+Final Review freezes the current manifest and verifies all pinned source blobs
+before partitioning. The [Final PR Review limits](final-pr-review.md#evidence-and-limits)
+apply independently to source collection, serialized batches, provider prompts,
+outputs, and the call plan. Each batch has a deterministic ID and hash. A segment
+stores its original path, commit, 1-based line, 0-based column and half-open
+character offsets. The saved report's line-ending code per source line uses
+`_ n b r v f c d e x s u` respectively for no ending, LF, CRLF, CR, VT, FF,
+U+001C, U+001D, U+001E, U+0085, U+2028 and U+2029.
+
+On retry, existing encrypted source checkpoints are considered only for the
+current conversation and current manifest. Each reused commit must still be
+readable. App-level access and chat revision are checked across model dispatch
+and checkpoint writes. The call key binds the full snapshot hash and exact
+batch payload, stage role, prompt contract, profile, output limit and relevant
+connection identity. Reconciliation also binds its complete independent inputs.
+Changed evidence invalidates derived reports while unchanged still-authorized
+source versions may be reused. Existing 24-hour retention, workspace isolation,
+private-chat behavior, and 3 MB source / 16 MB call quotas remain.
+
+The original model checkpoint format is invalidated by the new request contract.
+Recovery reuses validated, durably stored stages and continues missing work.
+A completed turn clears matching call checkpoints transactionally. If a provider
+completed a request before its validated result was saved, a retry may bill
+again. Stop, timeout, budget limit, and revoked access do not complete a review.
+Live GitHub/large-PR and provider validation remain open.

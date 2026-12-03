@@ -239,7 +239,7 @@ def ai_client(config):
         return Connection(config)
     import anthropic
     ai = config.get("ai", {})
-    max_retries = 0 if "_regeneration" in config else 1
+    max_retries = 0 if "_regeneration" in config or config.get("_final_review_call") else 1
     if not ai.get("model"):
         raise ValueError("Set your AI model ID in Settings")
     if ai.get("provider", "anthropic") == "bedrock":

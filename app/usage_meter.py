@@ -7,17 +7,30 @@ from app.usage_fields import raw
 
 
 class Call:
-    def __init__(self, store, config, model, origin):
+    def __init__(self, store, config, model, origin, *, before_dispatch=None):
         self.store, self.config, self.model, self.origin = store, config, model, origin
+        self.before_dispatch = before_dispatch
         self.replay = "_regeneration" in config
         self.ident = store.usage_call_id() if self.replay else secrets.token_hex(16)
         self.reported = False
 
     def __enter__(self):
-        if self.config.get("ai",{}).get("provider")!="ollama":
-            enforce_budget(self.store)
-        self.store.execute("INSERT INTO usage_calls VALUES (?,?,?,?,?)",
-                           (self.ident, time.time(), self.model, self.origin, "incomplete"))
+        statement = "INSERT INTO usage_calls VALUES (?,?,?,?,?)"
+        values = (self.ident, time.time(), self.model, self.origin, "incomplete")
+        check_budget = self.config.get("ai", {}).get("provider") != "ollama"
+        if self.before_dispatch:
+            # The guarded dispatch slot and the usage reservation either both
+            # commit before inference or both roll back without an invocation.
+            with self.store.lock, self.store.db as db:
+                db.execute("BEGIN IMMEDIATE")
+                if check_budget:
+                    enforce_budget(self.store, in_transaction=True)
+                self.before_dispatch(db)
+                db.execute(statement, values)
+        else:
+            if check_budget:
+                enforce_budget(self.store)
+            self.store.execute(statement, values)
         return self
 
     def complete(self, response):

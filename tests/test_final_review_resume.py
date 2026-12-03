@@ -135,8 +135,8 @@ class FinalReviewResumeTests(unittest.IsolatedAsyncioTestCase):
         observed, reached = [], asyncio.Event()
         original = ReviewReader.file
 
-        async def pause_after_first_page(reader, args):
-            result = await original(reader, args)
+        async def pause_after_first_page(reader, args, **kwargs):
+            result = await original(reader, args, **kwargs)
             data = result["data"]
             observed.append(data["next_column"])
             self.assertFalse(data["read_complete"])
@@ -150,8 +150,8 @@ class FinalReviewResumeTests(unittest.IsolatedAsyncioTestCase):
         fixture.downloads.clear()
         starts = []
 
-        async def observe_resume(reader, args):
-            result = await original(reader, args)
+        async def observe_resume(reader, args, **kwargs):
+            result = await original(reader, args, **kwargs)
             if args["path"] == "source-00.txt":
                 starts.append(args.get("start_column", 0))
             return result

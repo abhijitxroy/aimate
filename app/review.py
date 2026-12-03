@@ -97,7 +97,8 @@ class ReviewReader:
         self.files[key] = {"text": text, "lines": lines, "offsets": offsets, "ranges": ranges,
                            "blob_sha": blob_sha, "size": size}
 
-    async def file(self, args):
+    async def file(self, args, *, max_bytes=1_400_000, cap_reason="supported 1.4 MB source limit",
+                   expected_blob=None):
         repo = self.services.repo(args.get("repo"))
         path = file_path(args.get("path"))
         commit = args.get("ref")
@@ -114,15 +115,18 @@ class ReviewReader:
                 raise ValueError("This turn's review cache is full. Continue the review in another turn.")
             data = await self.services.request("github", "GET", api_path, params={"ref": commit})
             if (not isinstance(data, dict) or data.get("type", "file") != "file"
+                    or data.get("path", path) != path
                     or data.get("encoding") != "base64" or not isinstance(data.get("content"), str)):
                 raise ValueError("The contents API did not return readable file data. This source remains unread.")
             try:
                 raw = base64.b64decode("".join(data["content"].split()), validate=True)
-                if len(raw) > 1_400_000 or b"\0" in raw:
-                    raise ValueError("File is binary or exceeds the supported 1.4 MB source limit.")
+                if b"\0" in raw or len(raw) > max_bytes:
+                    raise ValueError(f"File is binary or exceeds the {cap_reason}.")
                 text = raw.decode("utf-8")
             except (KeyError, binascii.Error, UnicodeError):
                 raise ValueError("File is not valid UTF-8 source content.") from None
+            if expected_blob is not None and expected_blob != data.get("sha"):
+                raise ValueError("GitHub source bytes do not match the pinned blob in the PR manifest.")
             self.remember_text(key, text, data.get("sha"), len(raw), [])
             prior = self.prior.get(key)
             if prior and prior["blob_sha"] == data.get("sha") and prior["total_characters"] == len(text):
@@ -161,7 +165,7 @@ class ReviewReader:
             self.source_checkpoint.save(key, value, first_unread(value["ranges"], len(value["text"])))
         return output
 
-    async def manifest(self, args):
+    async def manifest(self, args, *, include_blob_ids=False):
         repo = self.services.repo(args.get("repo"))
         pull = number(args.get("pull"))
         page = integer(args.get("page", 1), 1, 600, "manifest page")
@@ -170,6 +174,9 @@ class ReviewReader:
         path = f"/repos/{repo}/pulls/{pull}"
         metadata = await self.services.request("github", "GET", path)
         head, target_base = metadata["head"]["sha"], metadata["base"]["sha"]
+        changed_files = metadata.get("changed_files")
+        if type(changed_files) is not int or changed_files < 0:
+            raise ValueError("The PR changed-file count is invalid.")
         if not all(isinstance(value, str) and re.fullmatch(r"[0-9a-f]{40}", value) for value in (head, target_base)):
             raise ValueError("PR commit metadata is invalid.")
         comparison = await self.services.request("github", "GET",
@@ -205,11 +212,15 @@ class ReviewReader:
             files.append({"path": name, "previous_path": previous, "status": status,
                           "additions": row.get("additions"), "deletions": row.get("deletions"),
                           "sources": [{"path": key[1], "ref": key[2]} for key in required]})
+            if include_blob_ids and "sha" in row:
+                if not isinstance(row["sha"], str) or not re.fullmatch(r"[0-9a-f]{40}", row["sha"]):
+                    raise ValueError("The PR file manifest has an invalid blob ID.")
+                files[-1]["blob_sha"] = row["sha"]
         if len(json.dumps(files, ensure_ascii=False)) > 18000:
             raise ValueError("PR filenames exceed the manifest output limit; coverage remains incomplete.")
         self.expected.update(expected)
         self.pages[page] = len(rows)
-        self.changed_files = metadata["changed_files"]
+        self.changed_files = changed_files
         self.manifest_checked = True
         complete = self.manifest_complete()
         return {"source": self.services.section("github")["url"].rstrip("/") + path,

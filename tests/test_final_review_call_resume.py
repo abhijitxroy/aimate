@@ -1,23 +1,28 @@
 """Exercise recovery through the production review generator and encrypted store."""
 import asyncio
 from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import closing
 import json
 import os
 from pathlib import Path
 import subprocess
 import sys
 import tempfile
+from threading import Barrier
 import time
+from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
 from app.chatgpt import ChatGPT, PERMISSION
 from app.final_review import run
-from app.final_review_checkpoints import ReviewCheckpoint
+from app.final_review_checkpoints import DISPATCH_LIMIT, DispatchBudget, DispatchLimit, ReviewCheckpoint
 from app.final_review_panel import capture, fingerprint, profiles, put_profile, save_preference
 from app.store import Store
+from app.usage_meter import Call
 from test_app import fixture_config
-from test_final_review import Model, panel, report, services
+from test_final_review import HEAD, Model, panel, report, services
 
 
 class FinalReviewCallResumeTests(unittest.IsolatedAsyncioTestCase):
@@ -50,6 +55,121 @@ class FinalReviewCallResumeTests(unittest.IsolatedAsyncioTestCase):
 
     def counts(self):
         return Counter(args["model"] for _, args in self.calls)
+
+    def budget(self, store=None, **changes):
+        config = {"packet": {"repo": "team/repo", "pull": 4, "hash": HEAD},
+                  "panel": [{"id": "a", "scope": "personal", "ai": {"api_key": "fixture-a"}},
+                            {"id": "b", "scope": "personal", "ai": {"api_key": "fixture-b"}}],
+                  "lead_id": "a", "github": "fixture-connection", "instructions": ["protocol"],
+                  "output_limit": 10}
+        return DispatchBudget(SimpleNamespace(store=store or self.store, cid=self.cid), **(config | changes))
+
+    def test_dispatch_identity_separates_snapshot_panel_profiles_lead_and_contract(self):
+        original = self.budget()
+        options = {"panel": [{"id": "a", "scope": "personal", "ai": {"api_key": "fixture-a"}},
+                             {"id": "b", "scope": "personal", "ai": {"api_key": "fixture-b"}}]}
+        self.assertEqual(original.identity, self.budget(panel=options["panel"][::-1]).identity)
+        options["panel"][0]["ai"]["api_key"] = "changed"
+        for change in (options, {"panel": options["panel"][1:]}, {"lead_id": "b"}, {"output_limit": 20},
+                       {"github": "other-connection"}, {"instructions": ["new protocol"]},
+                       {"packet": {"repo": "team/repo", "pull": 4, "hash": "new-snapshot"}}):
+            with self.subTest(change=change):
+                self.assertNotEqual(original.identity, self.budget(**change).identity)
+        self.assertNotIn("fixture", original.identity[1])
+
+    def test_last_dispatch_slot_is_atomic_across_workers(self):
+        budget = self.budget()
+        self.store.execute("INSERT INTO final_review_dispatch VALUES (?, ?, ?)", (*budget.identity, 56))
+        other = Store(self.directory)
+        with closing(other.db):
+            workers = [self.store, other]
+            gate = Barrier(2)
+
+            def reserve(store):
+                local = self.budget(store)
+                gate.wait(timeout=10)
+                try:
+                    with Call(store, {"ai": {"provider": "ollama"}}, "fixture", "Final review",
+                              before_dispatch=local.reserve):
+                        return True
+                except DispatchLimit:
+                    return False
+
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                self.assertCountEqual(list(pool.map(reserve, workers)), [True, False])
+        self.assertEqual(budget.count(), 57)
+        self.assertEqual(len(self.store.rows("SELECT id FROM usage_calls")), 1)
+
+    def test_process_exit_inside_dispatch_transaction_rolls_back_both_records(self):
+        budget = self.budget()
+        self.store.execute("INSERT INTO final_review_dispatch VALUES (?, ?, ?)", (*budget.identity, 56))
+        script = """
+import os, sys
+from app.store import Store
+from app.usage_meter import Call
+store = Store(sys.argv[1])
+def interrupt(db):
+    db.execute("UPDATE final_review_dispatch SET reservations=57")
+    os._exit(73)
+with Call(store, {"ai": {"provider": "ollama"}}, "fixture", "Final review", before_dispatch=interrupt):
+    raise AssertionError("dispatched")
+"""
+        probe = subprocess.run([sys.executable, "-c", script, self.directory],
+                               cwd=Path(__file__).resolve().parents[1], capture_output=True, timeout=30)
+        self.assertEqual(probe.returncode, 73, probe.stderr)
+        self.reopen()
+        budget = self.budget()
+        self.assertEqual(budget.count(), 56)
+        self.assertFalse(self.store.rows("SELECT id FROM usage_calls"))
+        with Call(self.store, self.store.config(), "fixture", "Final review", before_dispatch=budget.reserve):
+            pass
+        self.reopen()
+        self.assertEqual(self.budget().count(), 57)
+        self.assertEqual(self.store.rows("SELECT status FROM usage_calls"), [{"status": "incomplete"}])
+
+    async def test_lost_checkpoints_across_restarts_exhaust_real_dispatch_allowance(self):
+        with patch.object(ReviewCheckpoint, "save", side_effect=OSError("Fixture interrupted persistence")):
+            while len(self.calls) < DISPATCH_LIMIT - 1:
+                before = len(self.calls)
+                await self.finish()
+                self.assertEqual(len(self.calls) - before, 2)
+            self.assertEqual(len(self.calls), 56)
+            self.reopen()
+            events = await self.finish()
+            execution = events[-1]["final_review"]["execution"]
+            self.assertEqual(execution["new_calls"], 1)
+            self.assertEqual(execution["dispatch_reservations"], 57)
+            self.assertEqual(execution["remaining_dispatch_allowance"], 0)
+            self.assertTrue(execution["dispatch_limit_reached"])
+            self.assertFalse(execution["complete"])
+            self.assertIn("Cumulative Final Review dispatch limit reached", events[-2]["delta"])
+        self.reopen()
+        # Rewording a request or changing the repository's URL case does not reset the cap.
+        self.question = "Please review https://github.com/TEAM/Repo/pull/4"
+        execution = (await self.finish())[-1]["final_review"]["execution"]
+        self.assertEqual(execution["dispatch_reservations"], 57)
+        self.assertEqual(execution["new_calls"], 0)
+        self.assertTrue(execution["dispatch_limit_reached"])
+        self.assertEqual(len(self.calls), 57)
+        self.assertEqual(len(self.store.rows("SELECT id FROM usage_calls")), 57)
+        self.assertEqual(len(self.store.rows("SELECT id FROM usage_events")), 57)
+
+    async def test_disabled_resume_and_private_chat_keep_local_stage_bounds(self):
+        with patch.dict(os.environ, {"AIMATE_FINAL_REVIEW_CALL_RESUME_ENABLED": "0"}):
+            execution = (await self.finish())[-1]["final_review"]["execution"]
+        self.assertTrue(execution["complete"])
+        self.assertFalse(execution["durable_dispatch_budget"])
+        self.assertEqual(execution["new_calls"], execution["planned_calls"])
+        from app.private_chat import PrivateChat
+        private = PrivateChat(self.store, "private")
+        events = [event async for event in run(
+            private, "private", self.question, client_factory=lambda config: Model(config, self.calls),
+            services_factory=lambda config: services(config, [], {}), chatgpt=None, access_check=private.check)]
+        execution = events[-1]["final_review"]["execution"]
+        self.assertTrue(execution["complete"])
+        self.assertFalse(execution["durable_dispatch_budget"])
+        self.assertEqual(execution["new_calls"], execution["planned_calls"])
+        self.assertFalse(self.store.rows("SELECT * FROM final_review_dispatch"))
 
     async def test_cached_chatgpt_reviewer_and_lead_require_current_oauth_binding(self):
         class LocalChatGPT(ChatGPT):
@@ -233,6 +353,7 @@ class FinalReviewCallResumeTests(unittest.IsolatedAsyncioTestCase):
         self.assertNotEqual(original, ReviewCheckpoint.key("lead", config, "evidence", "system"))
         self.assertNotEqual(original, ReviewCheckpoint.key("reviewer", config, "new evidence", "system"))
         self.assertNotEqual(original, ReviewCheckpoint.key("reviewer", config, "evidence", "new system"))
+        self.assertNotEqual(original, ReviewCheckpoint.key("reviewer", config, "evidence", "system", 512))
         config["ai"]["api_key"] = "rotated"
         self.assertNotEqual(original, ReviewCheckpoint.key("reviewer", config, "evidence", "system"))
 

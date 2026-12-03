@@ -60,6 +60,8 @@ def services(config, requests, state):
         if "/pulls/" in request.url.path:
             return httpx.Response(200, json={"head": {"sha": state.get("head", HEAD)},
                                            "base": {"sha": BASE}, "changed_files": 1})
+        if "/git/commits/" in request.url.path:
+            return httpx.Response(200, json={"sha": request.url.path.rsplit("/", 1)[-1]})
         if "/compare/" in request.url.path:
             return httpx.Response(200, json={"merge_base_commit": {"sha": BASE}})
         from app.final_review_sources import blob_sha
@@ -301,6 +303,84 @@ class FinalReviewTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len(self.calls), 3)
         self.assertNotIn("ai-private-token", self.calls[0][1]["messages"][0]["content"])
 
+    def test_pr_target_requires_exact_https_authority_and_safe_paths(self):
+        from app.connectors import Services
+
+        config = self.store.config()
+        config["github"].update(url="https://API.GitHub.com", repos=["Team/Repo"])
+        for authority in ("github.com", "GitHub.com", "api.github.com", "API.GitHub.com:443"):
+            with self.subTest(authority=authority):
+                self.assertEqual(target(f"https://{authority}/Team/Repo/pull/7", config), ("team/repo", 7))
+        self.assertEqual(target("https://API.GitHub.com/repos/Team/Repo/pulls/7", config), ("team/repo", 7))
+        self.assertEqual(Services(config).repo("team/repo"), "team/repo")
+        with self.assertRaisesRegex(ValueError, "outside your configured scope"):
+            Services(config).repo("team/repo-other")
+        for destination in (
+            "http://github.com/Team/Repo/pull/7", "https://github.com.evil.test/Team/Repo/pull/7",
+            "https://other.github.com/Team/Repo/pull/7", "https://githüb.com/Team/Repo/pull/7",
+            "https://someone@github.com/Team/Repo/pull/7", "https://@github.com/Team/Repo/pull/7",
+            "https://github.com:444/Team/Repo/pull/7", "https://github.com:oops/Team/Repo/pull/7",
+            "https://github.com:/Team/Repo/pull/7", "https://[broken/Team/Repo/pull/7",
+            "https://github.com/Team/%2e%2e/pull/7", "https://github.com/Team/../pull/7",
+            "https://github.com/Team/Repo/pull/0", "https://github.com./Team/Repo/pull/7",
+            "https://github.com/Team/Repo/pulls/7", "git+https://github.com/Team/Repo/pull/7",
+        ):
+            with self.subTest(destination=destination):
+                self.assertIsNone(target(destination, config))
+        config["github"]["url"] = "https://Code.EXAMPLE.test:8443/api/v3"
+        self.assertEqual(target("https://code.example.TEST:8443/Team/Repo/pull/7", config), ("team/repo", 7))
+        self.assertIsNone(target("https://code.example.test/Team/Repo/pull/7", config))
+        self.assertIsNone(target("https://github.com/Team/Repo/pull/7", config))
+
+    async def test_responses_cache_coverage_agrees_with_review_and_ledger(self):
+        from app.bedrock_gpt import Connection, DEFAULT_MODEL
+        from app.usage import report as usage_report
+
+        cases = [({}, "missing"), ({"input_tokens_details": None}, "null"),
+                 ({"input_tokens_details": []}, "invalid"),
+                 ({"input_tokens_details": {"cached_tokens": 13}}, "invalid"),
+                 ({"input_tokens_details": {"cached_tokens": 0}}, None),
+                 ({"input_tokens_details": {"cached_tokens": 4}}, None)]
+        for provider in ("bedrock-openai", "chatgpt"):
+            for details, reason in cases:
+                with self.subTest(provider=provider, details=details):
+                    # Same provider response schema through both adapters.
+                    response = {"status": "completed", "model": DEFAULT_MODEL,
+                                "output": [{"type": "message", "content": [
+                                    {"type": "output_text", "text": json.dumps(report())}]}],
+                                "usage": {"input_tokens": 12, "output_tokens": 3, **details}}
+                    class Account:
+                        async def response_events(inner, payload, expected_account):
+                            self.assertEqual(expected_account, "fixture-account")
+                            yield {"type": "response.completed", "response": response}
+
+                    ai = {"provider": provider, "model": DEFAULT_MODEL, "account": "fixture-account",
+                          "api_key": "fixture-bedrock", "region": "us-east-2"}
+                    ident = preference(self.store)["lead"]
+                    profile = profiles(self.store)[ident]
+                    profile.update(ai=ai, verified=fingerprint(ai))
+                    put_profile(self.store, ident, profile)
+                    cid = self.store.new_conversation()
+                    events = [event async for event in run(
+                        self.store, cid, "Review https://github.com/team/repo/pull/7",
+                        client_factory=lambda cfg: Connection(cfg, transport=httpx.MockTransport(
+                            lambda _: httpx.Response(200, json=response))) if cfg["ai"]["provider"] == "bedrock-openai"
+                        else Model(cfg, []), services_factory=lambda cfg: services(cfg, [], self.state),
+                        chatgpt=Account(), access_check=lambda: None)]
+                    execution = events[-1]["final_review"]["execution"]
+                    self.assertTrue(execution["complete"])
+                    self.assertEqual(execution["unknown_usage_calls"], 2 if reason else 0)
+                    self.assertEqual(events[-1]["by_model"][DEFAULT_MODEL]["input_tokens"], 24)
+                    row = self.store.rows("SELECT tokens FROM usage_events WHERE provider=? ORDER BY created DESC LIMIT 1",
+                                          (provider,))[0]
+                    tokens = json.loads(row["tokens"])
+                    self.assertEqual(tokens.get("_incomplete", {}).get("cache_partition"), reason)
+                    cached = details.get("input_tokens_details")
+                    cached = cached["cached_tokens"] if not reason else None
+                    self.assertEqual(tokens.get("cache_read_input_tokens"), cached)
+                    self.assertEqual(tokens["input_tokens"] + (cached or 0), 12)
+                    self.assertGreaterEqual(usage_report(self.store)["totals"]["unpriced_requests"], 1)
+
     async def test_unclear_prompt_fetches_nothing_and_requests_input(self):
         events = [event async for event in self.stream("Review that PR")]
         self.assertIn("one full PR URL", events[0]["delta"])
@@ -361,7 +441,7 @@ class FinalReviewTests(unittest.IsolatedAsyncioTestCase):
         wrong = copy.deepcopy(report()); wrong["findings"][0]["quote"] = "not in source"
         with self.assertRaisesRegex(ValueError, "outside"):
             validate_report(json.dumps(wrong), packet)
-        with patch("app.final_review_evidence.MAX_CHARACTERS", 20):
+        with patch("app.final_review_evidence.MAX_PACKET_BYTES", 20):
             with self.assertRaisesRegex(ValueError, "packet limit"):
                 await collect(services(self.store.config(), [], self.state),
                               "team/repo", 7, self.store.config(), lambda: None)

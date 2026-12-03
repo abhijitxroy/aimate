@@ -23,36 +23,56 @@ that selected it; AiMate will not silently substitute another model.
 
 ## Evidence and limits
 
-AiMate reads the changed-file manifest and the complete required head/merge-base
-file versions once. Every model receives the same SHA/hash-pinned packet.
-Independent reviewers run two at a time; the lead receives their valid reports and
-the original packet. Exact file/commit/line/quote references must match that packet.
-Reports, disagreements, gaps and the packet are saved with the encrypted chat.
-Temporary chats keep this material in memory. Expand **Independent reviewers** to
-read individual reports after completion or reopening.
+AiMate freezes the complete ordered changed-file manifest, target-base, merge-base
+and head before any model call. It verifies each required version against its Git
+blob and records the original UTF-8 SHA-256, line count and source coordinates.
+Modified and renamed files require both versions. The saved snapshot preserves
+line endings as well as the original paths and commits.
 
-**Lead comparison → finding provenance** shows which cited claims were retained,
-omitted, matched only by location, or added by the lead. Exact duplicate reports
-do not inflate these counts. Different severities remain visible. Matching a
-location does not establish that two descriptions refer to the same defect;
-omission does not prove a concern false. Failed reviewers and an unfinished lead
-stay explicit. The comparison and frozen evidence survive reopening without
-fetching or invoking models again. Disable only this comparison module with
-`AIMATE_FINAL_COMPARISON_ENABLED=0`; the saved panel remains usable.
+Small packets still use one independent call per reviewer and one lead call.
+Larger packets use the same deterministic source batches across the panel.
+Batches keep files whole when they fit and split long sources at original lines
+or columns. Each batch includes its own hash and the global snapshot hash.
+AiMate verifies contiguity and reassembles each source against its original hash
+before dispatch. A reviewer can cite only visible text in its assigned batch,
+and a citation must also match the exact path, commit, original line and quote
+in the global snapshot.
 
-The current packet limit is 180,000 serialized source characters, eighty changed
-files and one hundred source versions. Binary/unreadable files and an incomplete
-manifest stop collection before model calls. Exceeding a limit reports the actual
-reason; no silently truncated packet is reviewed. Unchanged dependencies, external
-design documents, tests and runtime execution are explicitly outside this first
-source-review mode. Findings are review assessments, not automatic approval or a
-guarantee of correctness. Source citations and model agreement do not prove a claim.
+Independent reviewers run at most two at a time and process their own batches
+sequentially. Each lead reconciliation sees the batch and all independent reports
+for it. A final bounded lead call summarizes all reconciliations and coverage.
+The app preserves the cited stage findings and compares them across the full set.
+Missing reviewers, failed reconciliation or failed synthesis leave the review
+incomplete. A compact coverage summary shows finished stages, new calls, reused
+work, and missing usage counters. Saved and private chats keep their existing
+persistence behavior. Expand **Independent reviewers** for details.
 
-The PR head/target base are checked again after independent review and lead
-comparison. Changed heads, changed settings, revoked profiles/access, or Stop
-cannot produce a saved completed final review. A failed participant or lead leaves
-the report incomplete. A source-review report still lists unexecuted test/runtime
-checks; it is never presented as complete integration validation.
+**Lead comparison → finding provenance** shows retained, omitted, location-only,
+and lead-only findings and severity differences. Repeated attribution does not
+inflate counts. A location match can describe distinct failures. Source quotes
+and model agreement do not establish that a claim is correct. Disable the
+comparison display with `AIMATE_FINAL_COMPARISON_ENABLED=0`.
+
+| Limit | Final Review |
+| --- | --- |
+| Changed files / required source versions | 80 / 100, unchanged. GitHub's manifest API caps at 3,000 changed files. |
+| Individual / total raw UTF-8 source bytes | 300,000 / 400,000. The underlying scoped GitHub response cap remains 2,000,000 bytes. |
+| Frozen evidence | Up to 640,000 serialized UTF-8 bytes, replacing the 180,000-character single-packet limit. |
+| Batch envelope | Up to eight batches, each with up to 56,000 serialized UTF-8 bytes of source segments. Exact size depends on escaping and file boundaries. |
+| Provider input | Up to 108,000 serialized prompt and instruction bytes per call, including lead reports. Request text is capped at 20,000 serialized UTF-8 bytes. These are local context estimates. A provider with a smaller window can decline a stage. |
+| Provider output | Up to 8,192 requested output tokens on messages adapters, subject to the workspace output limit. ChatGPT sign-in uses a local streamed byte guard because its adapter lacks a validated provider-side token cap. Local report text is capped at 100,000 UTF-8 bytes and the validated stage report at 5,000 bytes. |
+| Inference calls | Two to six reviewers, two in parallel. The plan has `(R + 1) × B + 1` stages for `B` batches and `R` reviewers, or `R + 1` stages for a small review. A saved frozen review can reserve at most 57 provider dispatches across retries and restarts. |
+
+These independent limits bound ingestion, memory, per-call context, and repeated
+inference. Final Review rejects incomplete manifests, unsupported or protected
+sources, and absolute-limit violations before starting a model. It checks the
+live PR and permission to read pinned commits before each stage and revalidates
+the complete manifest before lead processing and again before accepting results.
+A changed head, base, manifest, profile, or access blocks a completed result.
+
+The source review does not execute tests, inspect CI, or collect unchanged
+external dependencies and design documents. A source-complete review is still a
+review assessment. It does not certify correctness or grant merge approval.
 
 ## Providers, privacy and usage
 
@@ -68,11 +88,16 @@ user-selected data permission, not a declaration that a provider is company-appr
 only mark an organization route when your organization permits it.
 Credential JSON and tokens are encrypted and omitted from public profile responses.
 
-Each reviewer invocation and lead comparison is recorded in Usage & billing.
-Access checks also count. Provider-reported usage is retained even if its resulting
-JSON/citations are rejected. Cancelled calls may have unavailable provider usage;
-they remain in the call ledger. Premium models cost more; selecting Final PR review
-explicitly starts the saved multi-model panel, without repeated selection prompts.
+The app shows the planned call count before dispatch. Every new invocation is
+metered through **Usage & billing**. Before each new model call, stop mode checks
+recorded spend. Parallel calls already in flight may finish. Unknown provider
+usage remains unavailable and any known token subtotal is labeled partial. The Responses
+adapters report inclusive input in the review summary. Billing separates cached input
+only when the provider supplies a valid nested partition. Missing or invalid counters
+remain incomplete, including when the provider explicitly reports zero total input.
+Recovered stages make no new call. A cancelled call or a lost response can have
+an unknown outcome. Provider-reported usage is retained when available, even if
+the resulting findings fail validation.
 
 Disable the independent module with `AIMATE_FINAL_REVIEW_ENABLED=0`; normal reviews,
 chat and saved data remain usable. Existing portable encrypted backup includes its

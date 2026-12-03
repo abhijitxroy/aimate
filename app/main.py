@@ -960,6 +960,7 @@ def create_app(store=None, services_factory=Services, client_factory=ai_client, 
                 store.db.execute("DELETE FROM jenkins_checkpoints WHERE conversation=?", (cid,))
                 store.db.execute("DELETE FROM final_review_sources WHERE conversation=?", (cid,))
                 store.db.execute("DELETE FROM final_review_calls WHERE conversation=?", (cid,))
+                store.db.execute("DELETE FROM final_review_dispatch WHERE conversation=?", (cid,))
                 store.db.execute("DELETE FROM conversation_briefs WHERE conversation=?", (cid,))
                 store.db.execute("DELETE FROM conversation_revisions WHERE conversation=?", (cid,))
                 store.db.execute("DELETE FROM conversations WHERE id=?", (cid,))
