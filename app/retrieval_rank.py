@@ -10,6 +10,13 @@ review investigate analysis debug""".split())
 ISSUE = re.compile(r"\b[a-z][a-z0-9_]{1,24}-[1-9]\d{0,9}\b", re.I)
 PR = re.compile(r"(?:\bpr\s*#?\s*|\bpull request\s*#?\s*|/pull/)([1-9]\d{0,9})\b", re.I)
 SHA = re.compile(r"\b[0-9a-f]{40}\b", re.I)
+GITHUB_PR_URL = re.compile(
+    r"https://github\.com/([a-z0-9_.-]+/[a-z0-9_.-]+)/pull/([1-9]\d{0,9})"
+    r"(?:/(?:files|commits|checks))?/?(?:[?#][^\s<>\"']*)?(?![\w/-])", re.I)
+
+
+def github_pr_url_identity(match):
+    return match[1].casefold(), int(match[2])
 
 
 def enabled():
@@ -25,6 +32,12 @@ def terms(query):
     query = re.sub(r"\bpr([1-9]\d*)\b", r"PR \1", query, flags=re.I)
     return list(dict.fromkeys(word for word in re.findall(r"[^\W_]+", query.casefold())
                              if word not in STOP))[:12]
+
+
+def lookup_identifiers(query):
+    """A direct reference lookup has no descriptive terms beyond its identifiers."""
+    remainder = SHA.sub(" ", ISSUE.sub(" ", PR.sub(" ", query)))
+    return set() if terms(remainder) else identifiers(query)
 
 
 def score(query, text, title=""):

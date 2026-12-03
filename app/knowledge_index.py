@@ -13,12 +13,13 @@ from fastapi import Depends, HTTPException, Request
 from cryptography.fernet import InvalidToken
 from app.connectors import scrub
 from app.local_evidence import KEY, LocalEvidence, enabled as local_enabled, relative, roots
-from app.retrieval_rank import excerpt, score
+from app.retrieval_rank import GITHUB_PR_URL, excerpt, github_pr_url_identity, identifiers, lookup_identifiers, score
 from app.vault import redactions
 
 MAX_BYTES = 3_000_000
 MAX_DOCUMENT = 64_000
 MAX_ENTRIES = 100
+FRONT_MATTER = re.compile(r"\A---\r?\n([\s\S]{0,4000}?)^---[ \t]*(?:\r?\n|\Z)", re.M)
 TOOLS = [
     {"name": "search_project_knowledge", "description": "Find relevant indexed runbooks, past observations and failure signatures from explicitly selected connected knowledge files. Past similarity is a lead, not proof. Read matched documents and compare their conditions against current source evidence before confirming recurrence.",
      "input_schema": {"type": "object", "properties": {"query": {"type": "string", "maxLength": 200}}, "required": ["query"], "additionalProperties": False}},
@@ -41,21 +42,27 @@ def head(root):
     env = {key: value for key, value in os.environ.items() if not key.startswith("GIT_")}
     env["GIT_OPTIONAL_LOCKS"] = "0"
     env["GIT_NO_LAZY_FETCH"] = "1"
-    proc = subprocess.run(["git", "--no-pager", "-c", "core.fsmonitor=false", "-C", str(root),
-        "rev-parse", "--verify", "HEAD"], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
-        timeout=5, env=env, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
-    value = proc.stdout.decode("ascii", errors="ignore").strip()
-    if proc.returncode or not re.fullmatch(r"[0-9a-f]{40}", value):
+    root = root.resolve()
+    try:
+        proc = subprocess.run(["git", "--no-pager", "-c", "core.fsmonitor=false", "-C", str(root),
+            "rev-parse", "--show-toplevel", "--verify", "HEAD"], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+            timeout=5, env=env, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    except (OSError, subprocess.SubprocessError):
+        raise ValueError("Knowledge source could not be verified. Check the connected folder and Git.") from None
+    result = proc.stdout.decode("utf-8", errors="replace").splitlines()
+    if result and Path(result[0]).resolve() != root:
+        raise ValueError("Git operations require the repository root, not a subfolder or parent repository.")
+    if proc.returncode or len(result) != 2 or not re.fullmatch(r"[0-9a-f]{40}", result[1]):
         raise ValueError("Knowledge indexing requires a Git repository with a committed HEAD.")
-    return value
+    return result[1]
 
 
 def metadata(text, path):
     result = {"title": Path(path).stem, "aliases": [], "tags": [], "status": "unknown", "updated": ""}
-    if text.startswith("---\n") or text.startswith("---\r\n"):
-        header = text.split("---", 2)[1][:4000]
+    if front_matter := FRONT_MATTER.match(text):
+        header = front_matter[1]
         for key in ("title", "status", "updated"):
-            match = re.search(r"^" + key + r":\s*(.+)$", header, re.M)
+            match = re.search(r"^" + key + r":[ \t]*(.+)$", header, re.M)
             if match:
                 result[key] = match.group(1).strip().strip("\"'")[:160]
         for key in ("aliases", "tags"):
@@ -108,7 +115,8 @@ class Index:
                     for row in rows)):
             raise ValueError("Invalid selected knowledge index.")
         sources = {fingerprint(source) for source in self.config.get(KEY, [])}
-        return [row for row in rows if row["scope"] in sources]
+        # Reparse trusted index text so older truncated metadata need not be rebuilt.
+        return [{**row, **metadata(row["text"], row["path"])} for row in rows if row["scope"] in sources]
 
     def save(self, rows):
         self.guard()
@@ -170,7 +178,19 @@ class Index:
             query = args.get("query")
             if not isinstance(query, str) or not query.strip() or len(query) > 200:
                 raise ValueError("Search knowledge with 1–200 characters.")
-            ranked = [(score(query, row["text"], row["title"] + " " + " ".join(row["aliases"])), row) for row in rows]
+            url = GITHUB_PR_URL.fullmatch(query.strip())
+            exact_pr = github_pr_url_identity(url) if url else None
+            required = lookup_identifiers(query) if not exact_pr else set()
+            ranked = []
+            for row in rows:
+                title = " ".join([row["title"], *row["aliases"], *row["tags"]])
+                evidence = title + "\n" + row["text"]
+                if exact_pr and not any(github_pr_url_identity(match) == exact_pr
+                                        for match in GITHUB_PR_URL.finditer(evidence)):
+                    continue
+                if required and not required.intersection(identifiers(evidence)):
+                    continue
+                ranked.append((score(query, row["text"], title), row))
             ranked.sort(key=lambda value: (-value[0], value[1]["id"]))
             matches = []
             for value, row in ranked:
