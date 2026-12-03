@@ -79,6 +79,10 @@
   <section id="loginScreen" class="login-screen">
     <div class="login-card">
       <div class="login-brand"><img class="brand-mark" src="./app/static/favicon.svg?v=am2" alt=""><div><h1>AiMate</h1><p>At Your Service</p></div></div>
+      <form id="intelLoginForm" hidden>
+        <label>Intel user ID, WWID or email<input id="intelLoginIdentifier" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="254" required></label>
+        <button class="primary" type="submit">Continue with Intel</button>
+      </form>
       <form id="loginForm">
         <label>Who are you?<select id="loginRole"><option value="admin">Administrator</option><option value="developer">Developer · read &amp; write</option><option value="viewer">End-user · read</option><option value="reviewer">Reviewer · read</option></select></label>
         <label id="accessCodeLogin" hidden>Access code<input id="accessCode" type="password" autocomplete="off" placeholder="Code from your administrator"></label>

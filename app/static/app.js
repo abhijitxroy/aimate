@@ -1387,6 +1387,21 @@ $("#disconnectChatGPT").onclick = async () => {
   } catch (error) { $("#chatgptStatus").textContent = error.message; }
 };
 
+$("#intelLoginForm").onsubmit = async event => {
+  event.preventDefault();
+  const button = $("#intelLoginForm").querySelector('[type="submit"]');
+  button.disabled = true;
+  try {
+    const result = await api("/api/auth/intel/start", {
+      method: "POST", body: JSON.stringify({identifier: $("#intelLoginIdentifier").value})
+    });
+    location.assign(result.authorization_url);
+  } catch (error) {
+    $("#loginError").textContent = error.message;
+  } finally {
+    button.disabled = false;
+  }
+};
 $("#loginForm").onsubmit = async event => {
   event.preventDefault();
   const button = $("#loginForm").querySelector('[type="submit"]');
@@ -1407,6 +1422,7 @@ $("#loginForm").onsubmit = async event => {
 };
 function configureLogin(mode, authenticator = false) {
   loginOptions = mode;
+  $("#intelLoginForm").hidden = !mode.intel_signin;
   loginUsesOtp = Boolean(mode.otp_enabled) && (!mode.dev_login || authenticator);
   recoveryLogin = false;
   $("#passwordLogin").hidden = loginUsesOtp;
@@ -2580,12 +2596,16 @@ async function initialize() {
     $("#demoLoginHint").textContent = "No live AI or service access. Preview changes last until you reload.";
     $(".help-note").textContent = "This interface preview keeps records in memory until you reload. It makes no model or service calls and cannot save credentials.";
   }
-  if (mode.dev_login && !demo) {
+  if (mode.dev_login && !demo && !mode.intel_signin) {
     const session = await api("/api/dev/login", {method:"POST"});
     csrf = session.csrf;
   }
   await refreshState().catch(() => {});
   await restoreConversation();
+  if (new URLSearchParams(location.search).get("intel_signin") === "failed") {
+    history.replaceState(null, "", "/");
+    $("#loginError").textContent = "Intel sign-in could not be completed. Try again or contact your AiMate administrator.";
+  }
   const outcome = new URLSearchParams(location.search).get("chatgpt");
   if (outcome) {
     history.replaceState(null, "", "/");
