@@ -85,6 +85,8 @@ def validate_config(raw, old):
     # Local roots are changed only through the owner-only desktop endpoint.
     if "_local_evidence_roots" in old:
         out["_local_evidence_roots"] = old["_local_evidence_roots"]
+    if "_chat_limits" in old:
+        out["_chat_limits"] = old["_chat_limits"]
     allowed_fields = {
         "ai": {"provider", "model", "analysis_model", "region", "api_key", "bedrock_auth", "bedrock_endpoint", "bedrock_mode",
                "aws_access_key", "aws_secret_key", "aws_session_token", "gcp_credentials", "gcp_project", "gcp_location"},

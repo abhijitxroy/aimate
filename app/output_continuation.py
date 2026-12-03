@@ -12,7 +12,7 @@ INSTRUCTION = (
 
 
 def retries(config):
-    if os.environ.get("AIMATE_OUTPUT_CONTINUATION_ENABLED", "1") == "0" or config.get("_local_ai"):
+    if os.environ.get("AIMATE_OUTPUT_CONTINUATION_ENABLED", "1") == "0" or config.get("_local_ai") or "_regeneration" in config:
         return 0
     return 2
 

@@ -147,17 +147,19 @@ class Store:
             config["_public_showcase"] = True
         return config
 
-    def save_config(self, config):
+    def save_config(self, config, *, rotate_version=True):
         policy = getattr(self, "public_policy", None)
         if policy:
             policy.validate(config)
-        config["_version"] = secrets.token_hex(16)
+        if rotate_version or "_version" not in config:
+            config["_version"] = secrets.token_hex(16)
         encrypted = self.cipher.encrypt(json.dumps(config).encode()).decode()
         self.execute("INSERT OR REPLACE INTO settings VALUES (1, ?)", (encrypted,))
 
     def public_config(self):
         config = self.config()
         config.pop("_local_evidence_roots", None)
+        config.pop("_chat_limits", None)
         for section in config.values():
             if isinstance(section, dict):
                 for key in list(section):
@@ -263,8 +265,13 @@ class Store:
         if not self.rows("SELECT id FROM conversations WHERE id=?", (cid,)):
             raise ValueError("Conversation not found")
 
-    def history(self, cid):
-        rows = self.rows("SELECT id,messages FROM turns WHERE conversation=? ORDER BY id DESC LIMIT 10", (cid,))
+    def history(self, cid, *, before=None):
+        from app.chat_limits import effective
+        limit = effective(self.config())["history_turns"]
+        if before is None:
+            rows = self.rows("SELECT id,messages FROM turns WHERE conversation=? ORDER BY id DESC LIMIT ?", (cid, limit))
+        else:
+            rows = self.rows("SELECT id,messages FROM turns WHERE conversation=? AND id<? ORDER BY id DESC LIMIT ?", (cid, before, limit))
         # Keep complete tool/result groups together when limiting context.
         messages, size = [], 0
         for row in rows:
@@ -277,7 +284,7 @@ class Store:
             size += length
         return [message for turn in messages for message in turn]
 
-    def save_turn(self, cid, messages, metadata=None, *, before_commit=None):
+    def save_turn(self, cid, messages, metadata=None, *, before_commit=None, previews=None):
         from app.memory import readable_text
         with self.lock, self.db:
             next_id = self.db.execute("SELECT max(coalesce((SELECT max(id) FROM turns),0),"
@@ -288,6 +295,9 @@ class Store:
                             (readable_text(messages), cid, cur.lastrowid))
             if metadata:
                 self.db.execute("INSERT INTO turn_usage VALUES (?,?)", (cur.lastrowid, json.dumps(metadata)))
+            if previews:
+                encrypted = self.cipher.encrypt(json.dumps(previews).encode()).decode()
+                self.db.execute("INSERT INTO attachment_previews VALUES (?,?)", (cur.lastrowid, encrypted))
             from app.context_brief import record
             record(self, cid, messages)
             from app.conversation_identity import initialize
