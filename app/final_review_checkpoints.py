@@ -9,7 +9,7 @@ from cryptography.fernet import InvalidToken
 from app.final_review_sources import RETENTION, fingerprint
 
 # Bump when changing the provider request contract or the report format.
-FORMAT = 1
+FORMAT = 2
 MAX_RESPONSE = 100_000
 MAX_SAVED_BYTES = 16_000_000
 
@@ -74,13 +74,13 @@ class ReviewCheckpoint:
             raise ValueError("The chat changed during Final Review. Start the review again.")
 
     @staticmethod
-    def key(role, profile, prompt, system):
+    def key(role, profile, prompt, system, output_limit=None):
         ai = profile["ai"]
         if (ai.get("provider") == "bedrock" and ai.get("bedrock_auth") == "iam"
                 and not (ai.get("aws_access_key") and ai.get("aws_secret_key"))):
             # The SDK credential chain can change accounts without a profile edit.
             return None
-        return fingerprint([FORMAT, role, profile["id"], profile["scope"], ai, prompt, system])
+        return fingerprint([FORMAT, role, profile["id"], profile["scope"], ai, prompt, system, output_limit])
 
     def load(self, key):
         self.check_revision()

@@ -4,9 +4,9 @@ import json
 import os
 
 
-def unique(report):
+def unique(report, *, force=False):
     result = copy.deepcopy(report)
-    if os.environ.get("AIMATE_FINAL_COMPARISON_ENABLED") == "0":
+    if not force and os.environ.get("AIMATE_FINAL_COMPARISON_ENABLED") == "0":
         return result
     seen, findings = set(), []
     for finding in result["findings"]:
@@ -27,10 +27,10 @@ def key(finding):
     return (*anchor(finding), claim)
 
 
-def compare(report, reviewers, lead_completed):
-    if os.environ.get("AIMATE_FINAL_COMPARISON_ENABLED") == "0":
+def compare(report, reviewers, lead_completed, *, force=False):
+    if not force and os.environ.get("AIMATE_FINAL_COMPARISON_ENABLED") == "0":
         return None
-    lead_findings = unique(report)["findings"] if lead_completed else []
+    lead_findings = unique(report, force=force)["findings"] if lead_completed else []
     lead_by_key = {key(finding): finding for finding in lead_findings}
     lead_anchors = {anchor(finding) for finding in lead_findings}
     groups, original_anchors = {}, set()
@@ -38,17 +38,19 @@ def compare(report, reviewers, lead_completed):
     for reviewer in reviewers:
         if not reviewer.get("report"):
             incomplete.append({"id": reviewer["id"], "name": reviewer["name"]})
+        independent = reviewer.get("report") or reviewer.get("partial_report")
+        if not independent:
             continue
-        for finding in unique(reviewer["report"])["findings"]:
+        for finding in unique(independent, force=force)["findings"]:
             ident = key(finding)
             original_anchors.add(anchor(finding))
             entry = groups.setdefault(ident, {
                 "path": finding["path"], "commit": finding["commit"], "line": finding["line"],
                 "quote": finding["quote"], "claim": finding["claim"], "reviewers": [],
             })
-            entry["reviewers"].append({
-                "id": reviewer["id"], "name": reviewer["name"], "severity": finding["severity"],
-            })
+            attribution = {"id": reviewer["id"], "name": reviewer["name"], "severity": finding["severity"]}
+            if attribution not in entry["reviewers"]:
+                entry["reviewers"].append(attribution)
     entries = []
     for ident, entry in groups.items():
         retained = lead_by_key.get(ident)

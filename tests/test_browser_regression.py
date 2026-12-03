@@ -212,6 +212,27 @@ class BrowserRegressionTests(unittest.TestCase):
         }""")
         self.expect(self.page.locator("#legacy-comparison .final-review-reports details")).to_have_count(0)
 
+    def test_final_review_partial_batch_coverage_opens_with_keyboard_on_narrow_view(self):
+        self.page.set_viewport_size({"width": 390, "height": 844})
+        self.page.evaluate("""()=>{
+          const message=addMessage('assistant','Final review incomplete');message.root.id='batch-review-browser';
+          AiMateFinalReview.render(message,{coverage:{source_count:6,batch_count:4},
+            execution:{complete:false,lead_status:'Waiting for all independent batches'},reviewers:[
+            {name:'First',model:'fixture',planned_batches:4,completed_batches:2,error:'Batch 3 timed out',
+             partial_report:{summary:'Partial',findings:[],gaps:['New runtime checks are pending.']}}]});
+        }""")
+        outer = self.page.locator("#batch-review-browser .final-review-reports")
+        header = outer.locator("summary").first
+        header.focus()
+        header.press("Enter")
+        self.expect(outer).to_contain_text("Review incomplete · 6 verified source versions · 4 batches")
+        reviewer = outer.locator("details > summary").last
+        reviewer.focus()
+        reviewer.press("Enter")
+        self.expect(outer.get_by_text("2/4 batches completed")).to_be_visible()
+        self.expect(outer.get_by_text("Batch 3 timed out")).to_be_visible()
+        self.expect(outer.get_by_text("New runtime checks are pending.")).to_be_visible()
+
     def test_bundled_typography_loads_locally_and_preserves_code_fonts(self):
         self.page.route(re.compile(r"^https://"), lambda route: route.abort())
         self.page.reload()

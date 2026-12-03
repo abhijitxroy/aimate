@@ -60,6 +60,8 @@ def services(config, requests, state):
         if "/pulls/" in request.url.path:
             return httpx.Response(200, json={"head": {"sha": state.get("head", HEAD)},
                                            "base": {"sha": BASE}, "changed_files": 1})
+        if "/git/commits/" in request.url.path:
+            return httpx.Response(200, json={"sha": request.url.path.rsplit("/", 1)[-1]})
         if "/compare/" in request.url.path:
             return httpx.Response(200, json={"merge_base_commit": {"sha": BASE}})
         from app.final_review_sources import blob_sha
@@ -361,7 +363,7 @@ class FinalReviewTests(unittest.IsolatedAsyncioTestCase):
         wrong = copy.deepcopy(report()); wrong["findings"][0]["quote"] = "not in source"
         with self.assertRaisesRegex(ValueError, "outside"):
             validate_report(json.dumps(wrong), packet)
-        with patch("app.final_review_evidence.MAX_CHARACTERS", 20):
+        with patch("app.final_review_evidence.MAX_PACKET_BYTES", 20):
             with self.assertRaisesRegex(ValueError, "packet limit"):
                 await collect(services(self.store.config(), [], self.state),
                               "team/repo", 7, self.store.config(), lambda: None)

@@ -111,6 +111,14 @@
     const details=document.createElement("details");details.className="final-review-reports";
     const title=document.createElement("summary");title.textContent=`Independent reviewers · ${data.reviewers.length}`;
     details.append(title);
+    if (data.coverage && data.execution) {
+      const status = document.createElement("p"); status.className = "hint";
+      const coverage = data.coverage, execution = data.execution;
+      status.textContent = `${execution.complete ? "Review stages complete" : "Review incomplete"} · ` +
+        `${coverage.source_count} verified source versions · ${coverage.batch_count} batches · ` +
+        `Lead: ${execution.lead_status}`;
+      details.append(status);
+    }
     if(data.comparison && Array.isArray(data.comparison.entries)) {
       const audit=document.createElement("details");
       const heading=document.createElement("summary");heading.textContent="Lead comparison · finding provenance";
@@ -145,14 +153,20 @@
       const child=document.createElement("details");
       const heading=document.createElement("summary");heading.textContent=`${result.name} · ${shortModelName(result.model)}`;
       const body=document.createElement("div");
-      const summaryText=document.createElement("p");summaryText.textContent=result.report?.summary || result.error || "Incomplete";
+      const report = result.report || result.partial_report;
+      if (Number.isInteger(result.planned_batches)) {
+        const coverage = document.createElement("p"); coverage.className = "hint";
+        coverage.textContent = `${result.completed_batches}/${result.planned_batches} batches completed`;
+        body.append(coverage);
+      }
+      const summaryText=document.createElement("p");summaryText.textContent=result.error || report?.summary || "Incomplete";
       body.append(summaryText);
-      for(const finding of result.report?.findings || []) {
+      for(const finding of report?.findings || []) {
         const entry=document.createElement("p");
         entry.textContent=`${finding.severity} · ${finding.path}:${finding.line} — ${finding.claim} ${finding.scenario}`;
         body.append(entry);
       }
-      for(const gap of result.report?.gaps || []) {
+      for(const gap of report?.gaps || []) {
         const entry=document.createElement("p");entry.className="hint";entry.textContent=gap;body.append(entry);
       }
       child.append(heading,body);details.append(child);

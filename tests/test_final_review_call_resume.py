@@ -233,6 +233,7 @@ class FinalReviewCallResumeTests(unittest.IsolatedAsyncioTestCase):
         self.assertNotEqual(original, ReviewCheckpoint.key("lead", config, "evidence", "system"))
         self.assertNotEqual(original, ReviewCheckpoint.key("reviewer", config, "new evidence", "system"))
         self.assertNotEqual(original, ReviewCheckpoint.key("reviewer", config, "evidence", "new system"))
+        self.assertNotEqual(original, ReviewCheckpoint.key("reviewer", config, "evidence", "system", 512))
         config["ai"]["api_key"] = "rotated"
         self.assertNotEqual(original, ReviewCheckpoint.key("reviewer", config, "evidence", "system"))
 

@@ -1235,6 +1235,9 @@ async function ask(question) {
           activity(event.name === "propose_action" ? "Preparing a change for review…" : `Reading ${event.input.service || event.name}${event.input.path ? ": "+event.input.path : ""}…`);
           addTool(bot, event.name, event.input);
         }
+        if (event.event === "tool_done" && event.ok && event.message && event.name?.startsWith("Final review ·")) {
+          activity(`${event.name} · ${event.message}`);
+        }
         if (event.event === "tool_done" && !event.ok) {
           addToolFailure(bot,event.message,event.guidance);
         }
@@ -1252,7 +1255,8 @@ async function ask(question) {
           renderAnswer(bot.body, bot.text);
           if (bot.modelDetails) updateModelInfo(bot, {...bot.modelDetails, usage:event.usage, quality:event.quality,
             ...(event.completion ? {completion:event.completion, notice:event.completion.notice} : {})});
-          activity(event.completion?.status === "incomplete" ? "Investigation incomplete · checkpoint saved" :
+          activity(event.completion?.status === "incomplete" ?
+            (event.mode === "final-review" ? "Final Review incomplete · see coverage" : "Investigation incomplete · checkpoint saved") :
             event.completion?.status === "awaiting_input" ? "Waiting for your answer" :
             event.completion?.status === "partial" ? "Findings ready · review evidence gaps" : "Answer complete");
           window.AiMateClarification?.render(bot, event.completion);

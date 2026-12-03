@@ -112,10 +112,14 @@ def _monthly_snapshot(store, month=None):
             "budget": budget, "exceeded": exceeded, "budget_status": status}
 
 
+class BudgetStopped(ValueError):
+    """The known monthly spend reached the workspace stop limit."""
+
+
 def enforce_budget(store):
     info = monthly(store)
     if info["exceeded"] and info["budget"]["mode"] == "stop":
-        raise ValueError("AiMate monthly estimated budget reached. Review Usage & billing to change your budget.")
+        raise BudgetStopped("AiMate monthly estimated budget reached. Review Usage & billing to change your budget.")
 
 
 def coverage(subtotal, unpriced, missing):
