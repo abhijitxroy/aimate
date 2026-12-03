@@ -127,6 +127,10 @@ class PortableBackupTests(unittest.TestCase):
         self.store("users/" + "a" * 32)
         # Keep the source DB open with a live WAL to test committed data capture.
         owner.execute("INSERT INTO turns VALUES (2,'latest committed turn')")
+        owner.execute("CREATE TABLE jenkins_checkpoints (conversation TEXT, target TEXT, encrypted TEXT)")
+        checkpoint = b"synthetic Jenkins checkpoint"
+        owner.execute("INSERT INTO jenkins_checkpoints VALUES (?, ?, ?)",
+                      ("chat-1", "synthetic-target", Fernet(self.keys[""]).encrypt(checkpoint).decode()))
         owner.commit()
         (self.data / "attachment.txt").write_text("attachment content")
         before = (self.data / "encryption.dpapi").read_bytes() if os.name == "nt" else self.keys[""]
@@ -164,6 +168,9 @@ class PortableBackupTests(unittest.TestCase):
                 self.assertEqual(json.loads(Fernet(key).decrypt(db.execute("SELECT encrypted FROM settings").fetchone()[0].encode())),
                                  {"token": "synthetic-github-secret"})
                 self.assertEqual(db.execute("SELECT COUNT(*) FROM turns").fetchone()[0], 2 if relative == "" else 1)
+                if relative == "":
+                    saved = db.execute("SELECT encrypted FROM jenkins_checkpoints").fetchone()[0]
+                    self.assertEqual(Fernet(key).decrypt(saved.encode()), checkpoint)
         with self.assertRaises(ValueError):
             self.restore()
 
