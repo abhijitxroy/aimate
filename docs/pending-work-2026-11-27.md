@@ -52,7 +52,7 @@ Next implementation order: P0 investigation/context and complete source coverage
 | P1 | Administrator-configurable chat limits (`admin-chat-limits`) | Planned | Finish implementation and task-specific checks; retain separate live-validation gaps. |
 | P1 | Nexus AiMate copy: CI needs an approved runner (`nexus-aimate-sync`) | Blocked | Approved runner needed; hosted checkout is rejected by the organization IP allowlist. |
 | P1 | Final review: UI, persistence and validation (`final-pr-review-validation`) | In progress | Finish implementation and task-specific checks; retain separate live-validation gaps. |
-| P0 | Final review: large PR batches and wider evidence (`final-pr-review-expanded-coverage`) | Planned; next source-coverage priority | Real configured PRs exceeded the 180,000-character packet; implement shared frozen batches, citation offsets, full coverage and budget/stop guards. |
+| P0 | Final review: large PR batches and wider evidence (`final-pr-review-expanded-coverage`) | Draft and fixture-validated; live pilot unapproved | [PR #14](https://github.com/abhijitxroy/aimate/pull/14) adds frozen batches. The [signed pilot runbook](rev03-live-validation/RUNBOOK.md) covers exact scope, caps and revalidation. Live provider and GitHub evidence remains pending. |
 | P2 | To-do notifications (`backlog-8bb6922758ad870f844ad0b4`) | Planned | Finish implementation and task-specific checks; retain separate live-validation gaps. |
 | P2 | Share tasks, chats and diary records (`backlog-91000211a030b0606ddd9258`) | Planned | Finish implementation and task-specific checks; retain separate live-validation gaps. |
 | P2 | Idle-time improvement and healing proposals (`backlog-14d968b6da8ae6c7f704e597`) | Planned | Finish implementation and task-specific checks; retain separate live-validation gaps. |
@@ -72,3 +72,7 @@ remains open. See [Usage and billing](billing.md).
 Batch 05 preserves missing provider counters and exposes coverage in model,
 day, invoice and budget summaries. Stop mode continues to enforce the known
 estimate only. Live provider and invoice reconciliation remain open.
+
+The [controlled validation package](rev03-live-validation/READINESS.md) keeps
+the optional GPT via Bedrock diagnostic separate from the REV-03 pilot, with
+an independent approval, quota and spend envelope. No live calls were made.
