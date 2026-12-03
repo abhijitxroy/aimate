@@ -3,13 +3,20 @@ let usageReport = null;
 const tokenTotal = row => row.input_tokens + row.output_tokens + row.cache_read_input_tokens + row.cache_creation_input_tokens;
 const usd = value => value == null ? "Unavailable" : new Intl.NumberFormat(undefined,{style:"currency",currency:"USD",maximumFractionDigits:4}).format(value);
 const numberLabel = value => value.toLocaleString();
+const coverageMissing = row => row.unpriced_requests || row.missing_usage_calls;
+const costLabel = row => usd(row.estimated_usd) + (row.estimated_usd != null && coverageMissing(row) ? " · known usage only" : "");
+const coverageLabel = row => {
+  const unpriced = row.unpriced_requests || 0, missing = row.missing_usage_calls || 0;
+  return `${unpriced} unpriced ${unpriced === 1 ? "entry" : "entries"}, ${missing} ${missing === 1 ? "call" : "calls"} without usage`;
+};
+
 async function loadUsage() {
   try {
     $("#usageError").textContent = "";
     usageReport = await api(`/api/usage?days=${$("#usageDays").value}&offset=${-new Date().getTimezoneOffset()}`);
     const totals = usageReport.totals, summary = $("#usageSummary"); summary.replaceChildren();
     const cards = [["Reported tokens",numberLabel(tokenTotal(totals))],["Usage entries",numberLabel(totals.requests)],
-      ["Estimated cost", totals.estimated_usd == null || !totals.requests ? "Unavailable" : usd(totals.estimated_usd) + (totals.unpriced_requests || totals.missing_usage_calls ? " · known usage only" : "")]];
+      ["Estimated cost", !totals.requests && !coverageMissing(totals) ? "Unavailable" : costLabel(totals)]];
     for (const [label,value] of cards) {
       const card = element("div"); card.append(element("small","",label),element("strong","",value)); summary.append(card);
     }
@@ -20,7 +27,7 @@ async function loadUsage() {
       const tr = element("tr");
       for (const value of [row.model,numberLabel(row.requests),numberLabel(row.input_tokens),numberLabel(row.output_tokens),
         numberLabel(row.cache_read_input_tokens) + " / " + numberLabel(row.cache_creation_input_tokens),
-        row.unpriced_requests ? "Unpriced" + (row.requests > row.unpriced_requests ? " + " + usd(row.estimated_usd) : "") : usd(row.estimated_usd)]) tr.append(element("td","",value));
+        costLabel(row)]) tr.append(element("td","",value));
       tr.onclick = () => { $("#rateModel").value = row.model; setRateFields(); }; table.append(tr);
     }
     $("#usageModels").replaceChildren(table);
@@ -34,8 +41,12 @@ async function loadUsage() {
     billing.replaceChildren(element("h3","",`${monthly.month} · UTC`),
       element("p", monthly.exceeded ? "error" : "hint",
         `Estimate ${usd(monthly.estimated_usd)}${monthly.estimated_usd != null && (monthly.unpriced_requests || monthly.missing_usage_calls) ? " · known usage only" : ""}${monthly.budget.monthly_usd ? " / " + usd(monthly.budget.monthly_usd) + " budget" : ""}${monthly.exceeded ? " · Budget reached" : ""}`));
+    if (coverageMissing(monthly)) {
+      const warning = monthly.budget.monthly_usd ? "Budget coverage unknown. The guard checks known estimates only." : "Monthly cost coverage is incomplete.";
+      billing.append(element("p", "hint", `${warning} ${coverageLabel(monthly)}.`));
+    }
     for (const row of usageReport.calls) billing.append(element("p","hint",`${row.origin} · ${row.status}: ${row.count}`));
-    for (const row of usageReport.bill_comparisons) billing.append(element("p","hint",`${row.month} · ${row.model}: billed ${usd(row.amount)}, estimated ${usd(row.estimated_usd)}, difference ${usd(row.difference_usd)}`));
+    for (const row of usageReport.bill_comparisons) billing.append(element("p","hint",`${row.month} · ${row.model}: billed ${usd(row.amount)}, estimated ${usd(row.estimated_usd)}${row.cost_coverage === "partial" ? " · known usage only" : ""}, difference ${usd(row.difference_usd)}`));
     $("#usageBudget").value = monthly.budget.monthly_usd;
     $("#usageBudgetMode").value = monthly.budget.mode;
     $("#invoiceMonth").value ||= monthly.month;
@@ -46,7 +57,7 @@ function renderUsageChart() {
   if (!usageReport) return;
   const chart = $("#usageChart"); chart.replaceChildren();
   const cost = $("#usageMetric").value === "cost";
-  if (cost && usageReport.totals.unpriced_requests === usageReport.totals.requests) {
+  if (cost && (usageReport.totals.estimated_usd == null || !usageReport.totals.requests)) {
     chart.append(element("p","hint","No cost estimates are available for this period.")); return;
   }
   const rows = [];
@@ -54,14 +65,14 @@ function renderUsageChart() {
     const date = new Date(); date.setDate(date.getDate()-i);
     const key = `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,"0")}-${String(date.getDate()).padStart(2,"0")}`;
     rows.push(usageReport.daily.find(r=>r.date===key) || {date:key,input_tokens:0,output_tokens:0,
-      cache_read_input_tokens:0,cache_creation_input_tokens:0,estimated_usd:0,unpriced_requests:0});
+      cache_read_input_tokens:0,cache_creation_input_tokens:0,estimated_usd:null,unpriced_requests:0});
   }
   const maximum = Math.max(1e-8,...rows.map(r=>cost ? r.estimated_usd : tokenTotal(r)));
   for (const row of rows) {
     const column = element("div","usage-column"), bar = element("i");
     const value = cost ? row.estimated_usd : tokenTotal(row);
     bar.style.height = value == null ? "0px" : Math.max(1,value/maximum*130)+"px";
-    column.title = row.date + ": " + (cost ? usd(value) + (row.unpriced_requests ? " · includes unpriced requests" : "") : numberLabel(value)+" tokens");
+    column.title = row.date + ": " + (cost ? costLabel(row) + (coverageMissing(row) ? " · " + coverageLabel(row) : "") : numberLabel(value)+" tokens");
     column.append(bar,element("small","",row.date.slice(5))); chart.append(column);
   }
   if (!rows.length) chart.append(element("p","hint","Your activity will appear here."));
@@ -95,11 +106,11 @@ $("#usageRateForm").onsubmit = async event => {
 };
 $("#exportUsage").onclick = () => {
   if (!usageReport) return;
-  const csv = [["Day","Input tokens","Output tokens","Cache read tokens","Cache write tokens","Usage entries","Estimated USD","Unpriced entries"],
-    ...usageReport.daily.map(r=>[r.date,r.input_tokens,r.output_tokens,r.cache_read_input_tokens,r.cache_creation_input_tokens,r.requests,r.estimated_usd,r.unpriced_requests])];
+  const csv = [["Day","Input tokens","Output tokens","Cache read tokens","Cache write tokens","Usage entries","Known estimated USD","Cost coverage","Unpriced entries","Calls without usage"],
+    ...usageReport.daily.map(r=>[r.date,r.input_tokens,r.output_tokens,r.cache_read_input_tokens,r.cache_creation_input_tokens,r.requests,r.estimated_usd??"",r.cost_coverage,r.unpriced_requests,r.missing_usage_calls])];
   downloadFile(csv.map(row=>row.join(",")).join("\r\n"),"AiMate-usage.csv","text/csv;charset=utf-8");
-  const modelCsv = [["Model","Input tokens","Output tokens","Cache read tokens","Cache write tokens","Usage entries","Estimated USD","Unpriced entries"],
-    ...usageReport.models.map(r=>[r.model,r.input_tokens,r.output_tokens,r.cache_read_input_tokens,r.cache_creation_input_tokens,r.requests,r.estimated_usd,r.unpriced_requests])];
+  const modelCsv = [["Model","Input tokens","Output tokens","Cache read tokens","Cache write tokens","Usage entries","Known estimated USD","Cost coverage","Unpriced entries","Calls without usage"],
+    ...usageReport.models.map(r=>[r.model,r.input_tokens,r.output_tokens,r.cache_read_input_tokens,r.cache_creation_input_tokens,r.requests,r.estimated_usd??"",r.cost_coverage,r.unpriced_requests,r.missing_usage_calls])];
   const cell = value => '"' + String(value).replace(/^[=+@-]/,"'$&").replaceAll('"','""') + '"';
   downloadFile(modelCsv.map(row=>row.map(cell).join(",")).join("\r\n"),"AiMate-usage-models.csv","text/csv;charset=utf-8");
 };

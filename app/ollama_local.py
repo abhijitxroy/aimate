@@ -95,9 +95,8 @@ def result(model,text,calls,final):
         if not isinstance(name,str) or not isinstance(arguments,dict):
             raise ValueError("Local model returned invalid tool arguments.")
         blocks.append(Block(type="tool_use",id="local-"+nonce+"-"+str(index),name=name,input=arguments))
-    counts={key:final.get(source) for key,source in
-        (("input_tokens","prompt_eval_count"),("output_tokens","eval_count"))}
-    usage=SimpleNamespace(**counts) if all(type(n) is int and n>=0 for n in counts.values()) else None
+    from app.usage_fields import fields, message_usage
+    usage=message_usage(fields(final, {"input_tokens":"prompt_eval_count","output_tokens":"eval_count"}))
     return SimpleNamespace(model=model,content=blocks,usage=usage)
 
 
@@ -225,10 +224,9 @@ class Stream:
         return result(self.body["model"],self.text,self.calls,self.final)
     def usage_snapshot(self):
         if not self.final:return None
-        counts={key:self.final.get(source) for key,source in
-            (("input_tokens","prompt_eval_count"),("output_tokens","eval_count"))}
-        if not all(type(n) is int and n>=0 for n in counts.values()):return None
-        return SimpleNamespace(model=self.body["model"],usage=SimpleNamespace(**counts))
+        from app.usage_fields import fields, message_usage
+        counts = fields(self.final, {"input_tokens":"prompt_eval_count","output_tokens":"eval_count"})
+        return SimpleNamespace(model=self.body["model"], usage=message_usage(counts)) if counts else None
     async def __aexit__(self,*args):
         try:return await self.context.__aexit__(*args)
         finally:

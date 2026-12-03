@@ -41,9 +41,9 @@ def result(data,model,message):
             calls.append({"id":item["call_id"],"function":{"name":item["name"],
                           "arguments":"{}" if limited else item["arguments"]}})
     usage=data.get("usage")
-    if usage is not None:
-        usage={"prompt_tokens":usage.get("input_tokens",0),"completion_tokens":usage.get("output_tokens",0),
-               "prompt_tokens_details":usage.get("input_tokens_details") or {}}
+    from app.usage_fields import fields
+    usage = fields(usage, {"prompt_tokens": "input_tokens", "completion_tokens": "output_tokens",
+                           "prompt_tokens_details": "input_tokens_details"})
     reply=message(model,"".join(text),calls,usage)
     if limited:reply.stop_reason="max_tokens"
     return reply

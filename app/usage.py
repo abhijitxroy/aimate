@@ -6,6 +6,8 @@ import secrets
 import time
 import re
 
+from app.usage_fields import counter
+
 
 TOKEN_RATES = {"input_tokens": "input", "output_tokens": "output",
                "cache_read_input_tokens": "cache_read", "cache_creation_input_tokens": "cache_write"}
@@ -14,14 +16,14 @@ TOKEN_RATES = {"input_tokens": "input", "output_tokens": "output",
 def estimate(tokens, rate, provider):
     if provider == "chatgpt" or not rate:
         return None
-    if not {"input_tokens", "output_tokens"} <= tokens.keys():
+    if tokens.get("_incomplete") or not all(counter(tokens.get(key)) for key in ("input_tokens", "output_tokens")):
         return None
     # Older rows padded missing counters with zero. Their zero values cannot
     # establish coverage, except where cache reads prove reported input.
     if not tokens.get("_reported_fields") and not (
             (tokens["input_tokens"] or tokens.get("cache_read_input_tokens")) and tokens["output_tokens"]):
         return None
-    return sum(tokens.get(key, 0) * rate[field] for key, field in TOKEN_RATES.items()) / 1_000_000
+    return sum(tokens[key] * rate[field] for key, field in TOKEN_RATES.items() if counter(tokens.get(key))) / 1_000_000
 
 
 def preferences(store):
@@ -80,13 +82,19 @@ def monthly(store, month=None):
     invoices = []
     for row in store.rows("SELECT * FROM usage_invoices WHERE month=?", (month,)):
         subtotal = values.get(row["model"])
-        invoices.append({**row, "estimated_usd": subtotal,
-                         "difference_usd": row["amount"] - subtotal if subtotal is not None and row["model"] not in unpriced_models and row["model"] not in missing_by_model else None})
+        unpriced_model = row["model"] in unpriced_models
+        missing_model = missing_by_model.get(row["model"], 0)
+        invoices.append({**row, "estimated_usd": subtotal, "cost_coverage": coverage(subtotal, unpriced_model, missing_model),
+                         "difference_usd": row["amount"] - subtotal if subtotal is not None and not (unpriced_model or missing_model) else None})
     budget = preferences(store)
     spent = sum(values.values())
-    return {"month": month, "estimated_usd": spent if values or not (unpriced or missing) else None,
+    subtotal = spent if values or not (unpriced or missing) else None
+    exceeded = bool(budget["monthly_usd"] and spent >= budget["monthly_usd"])
+    status = ("disabled" if not budget["monthly_usd"] else "reached" if exceeded
+              else "coverage_unknown" if unpriced or missing else "below_known_limit")
+    return {"month": month, "estimated_usd": subtotal, "cost_coverage": coverage(subtotal, unpriced, missing),
             "unpriced_requests": unpriced, "missing_usage_calls": missing, "invoices": invoices,
-            "budget": budget, "exceeded": bool(budget["monthly_usd"] and spent >= budget["monthly_usd"])}
+            "budget": budget, "exceeded": exceeded, "budget_status": status}
 
 
 def enforce_budget(store):
@@ -95,23 +103,52 @@ def enforce_budget(store):
         raise ValueError("AiMate monthly estimated budget reached. Review Usage & billing to change your budget.")
 
 
+def coverage(subtotal, unpriced, missing):
+    if subtotal is None:
+        return "unavailable"
+    return "partial" if unpriced or missing else "complete"
+
+
 def record(store, config, model, incoming, origin="Chat"):
-    if config.get("ai",{}).get("provider")=="ollama":
-        store.execute("INSERT OR IGNORE INTO usage_rates VALUES (?,?,?,?,?)",(model,0,0,0,0))
-    tokens = {key: incoming[key] for key in TOKEN_RATES
-              if type(incoming.get(key)) is int and incoming[key] >= 0}
-    details = incoming.get("input_tokens_details", {})
-    cached = details.get("cached_tokens") if isinstance(details, dict) else None
-    if type(cached) is int and cached > 0 and "input_tokens" in tokens:
-        tokens["cache_read_input_tokens"] = min(tokens["input_tokens"], cached)
-        tokens["input_tokens"] -= tokens["cache_read_input_tokens"]
-    if not tokens:
+    if not incoming:
         return False
+    provider = config.get("ai", {}).get("provider", "anthropic")
+    if provider == "ollama":
+        store.execute("INSERT OR IGNORE INTO usage_rates VALUES (?,?,?,?,?)", (model, 0, 0, 0, 0))
+    tokens = {key: incoming[key] for key in TOKEN_RATES if counter(incoming.get(key))}
+    invalid = {key: "null" if incoming[key] is None else "invalid" for key in TOKEN_RATES
+               if key in incoming and key not in tokens}
+    details = incoming.get("input_tokens_details")
+    cache = details.get("cached_tokens") if isinstance(details, dict) else None
+    inclusive = provider in {"bedrock-openai", "chatgpt"} or "input_tokens_details" in incoming
+    if inclusive:
+        prompt = tokens.get("input_tokens")
+        if prompt is not None and counter(cache) and cache <= prompt and "cache_read_input_tokens" not in tokens:
+            tokens["cache_read_input_tokens"] = cache
+            tokens["input_tokens"] -= cache
+        elif prompt != 0 or "input_tokens_details" in incoming or "cache_read_input_tokens" in tokens:
+            invalid["cache_partition"] = ("missing" if "input_tokens_details" not in incoming or
+                isinstance(details, dict) and "cached_tokens" not in details else "null" if cache is None else "invalid")
+            if "cache_read_input_tokens" in tokens:
+                # The top-level count may overlap with inclusive input.
+                tokens.pop("cache_read_input_tokens")
+    if incoming.get("_cache_incomplete"):
+        invalid.setdefault("cache_partition", "unverified")
+    if incoming.get("_output_incomplete"):
+        invalid["output_partition"] = "unverified"
+    if not tokens and not invalid:
+        return False
+    if invalid:
+        tokens["_incomplete"] = invalid
     tokens["_reported_fields"] = True
     store.execute("INSERT INTO usage_events VALUES (?,?,?,?,?,?)",
-                  (secrets.token_hex(16), time.time(), config.get("ai", {}).get("provider", "anthropic"),
-                   model, json.dumps(tokens), origin))
+                  (secrets.token_hex(16), time.time(), provider, model, json.dumps(tokens), origin))
     return True
+
+
+def bucket():
+    return {**dict.fromkeys(TOKEN_RATES, 0), "requests": 0, "estimated_usd": 0,
+            "unpriced_requests": 0, "missing_usage_calls": 0}
 
 
 def report(store, days=30, offset=0):
@@ -124,30 +161,30 @@ def report(store, days=30, offset=0):
     start = dt.datetime.combine(today - dt.timedelta(days=days - 1), dt.time.min, timezone).timestamp()
     rates = {r["model"]: r for r in store.rows("SELECT * FROM usage_rates")}
     daily, models = {}, {}
-    keys = TOKEN_RATES
-    total = dict.fromkeys(keys, 0)
-    total.update(requests=0, estimated_usd=0, unpriced_requests=0)
+    total = bucket()
     for row in store.rows("SELECT * FROM usage_events WHERE created>=? ORDER BY created", (start,)):
         date = dt.datetime.fromtimestamp(row["created"], timezone).date().isoformat()
         model = row["model"]
         tokens = json.loads(row["tokens"])
-        rate = rates.get(model)
-        cost = estimate(tokens, rate, row["provider"])
-        for target in (total, daily.setdefault(date, {**dict.fromkeys(keys, 0), "requests": 0, "estimated_usd": 0, "unpriced_requests": 0}),
-                       models.setdefault(model, {**dict.fromkeys(keys, 0), "model": model, "requests": 0, "estimated_usd": 0, "unpriced_requests": 0})):
-            for key in keys:
-                target[key] += tokens.get(key, 0)
+        cost = estimate(tokens, rates.get(model), row["provider"])
+        for target in (total, daily.setdefault(date, bucket()), models.setdefault(model, {"model": model, **bucket()})):
+            for key in TOKEN_RATES:
+                if counter(tokens.get(key)):
+                    target[key] += tokens[key]
             target["requests"] += 1
-            target["estimated_usd"] += cost or 0
+            target["estimated_usd"] += cost if cost is not None else 0
             target["unpriced_requests"] += int(cost is None)
+    for row in store.rows("SELECT created,model FROM usage_calls WHERE created>=? AND status!='reported'", (start,)):
+        date = dt.datetime.fromtimestamp(row["created"], timezone).date().isoformat()
+        model = row["model"]
+        for target in (total, daily.setdefault(date, bucket()), models.setdefault(model, {"model": model, **bucket()})):
+            target["missing_usage_calls"] += 1
     calls = store.rows("SELECT origin,status,count(*) AS count FROM usage_calls WHERE created>=? GROUP BY origin,status", (start,))
-    missing = sum(row["count"] for row in calls if row["status"] != "reported")
     for target in (total, *daily.values(), *models.values()):
-        if target["requests"] and target["requests"] == target["unpriced_requests"]:
+        unknown = target["unpriced_requests"] or target["missing_usage_calls"]
+        if target["requests"] == target["unpriced_requests"] and unknown:
             target["estimated_usd"] = None
-    total["missing_usage_calls"] = missing
-    if not total["requests"] and missing:
-        total["estimated_usd"] = None
+        target["cost_coverage"] = coverage(target["estimated_usd"], target["unpriced_requests"], target["missing_usage_calls"])
     return {"days": days, "timezone_offset": offset, "totals": total,
             "daily": [{"date": key, **value} for key, value in sorted(daily.items())],
             "models": sorted(models.values(), key=lambda row: row["input_tokens"] + row["output_tokens"], reverse=True),

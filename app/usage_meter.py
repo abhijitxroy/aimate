@@ -2,6 +2,7 @@
 import time
 import secrets
 from app.usage import record, enforce_budget
+from app.usage_fields import raw
 
 
 class Call:
@@ -19,14 +20,11 @@ class Call:
 
     def complete(self, response):
         incoming = response.get("usage") if isinstance(response, dict) else getattr(response, "usage", None)
-        if incoming is None:
-            return
-        incoming = incoming if isinstance(incoming, dict) else (
-            incoming.model_dump() if hasattr(incoming, "model_dump") else vars(incoming))
+        incoming = raw(incoming)
         model = response.get("model") if isinstance(response, dict) else getattr(response, "model", None)
         self.reported = record(self.store, self.config, model or self.model, incoming, self.origin)
         status = "reported" if self.reported else "usage unavailable"
-        self.store.execute("UPDATE usage_calls SET status=? WHERE id=?", (status, self.ident))
+        self.store.execute("UPDATE usage_calls SET status=?, model=? WHERE id=?", (status, model or self.model, self.ident))
 
     def __exit__(self, kind, value, traceback):
         if kind and not self.reported:

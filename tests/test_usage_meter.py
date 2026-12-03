@@ -89,8 +89,8 @@ class MeterTests(unittest.TestCase):
         with Call(self.store, self.cfg, "fixture", "Chat") as call:
             call.complete({"usage": {"input_tokens": True, "output_tokens": -1}})
         data = report(self.store)
-        self.assertEqual(data["totals"]["unpriced_requests"], 1)
-        self.assertEqual(data["totals"]["missing_usage_calls"], 1)
+        self.assertEqual(data["totals"]["unpriced_requests"], 2)
+        self.assertEqual(data["totals"]["missing_usage_calls"], 0)
         self.assertIsNone(data["totals"]["estimated_usd"])
         self.assertIsNone(data["monthly"]["estimated_usd"])
         self.assertIsNone(data["daily"][0]["estimated_usd"])
@@ -98,9 +98,9 @@ class MeterTests(unittest.TestCase):
         with Call(self.store, self.cfg, "fixture", "Chat") as call:
             call.complete({"usage": {"input_tokens": 0, "output_tokens": 0}})
         data = report(self.store)
-        self.assertEqual(data["totals"]["requests"], 2)
+        self.assertEqual(data["totals"]["requests"], 3)
         self.assertEqual(data["totals"]["estimated_usd"], 0)
-        self.assertEqual(data["totals"]["unpriced_requests"], 1)
+        self.assertEqual(data["totals"]["unpriced_requests"], 2)
 
     def test_legacy_ambiguous_zero_cannot_prove_complete_usage(self):
         usage = {"input_tokens": 0, "output_tokens": 50, "cache_read_input_tokens": 0}
@@ -110,3 +110,71 @@ class MeterTests(unittest.TestCase):
         self.assertEqual(data["totals"]["output_tokens"], 50)
         self.assertEqual(data["totals"]["unpriced_requests"], 1)
         self.assertIsNone(data["totals"]["estimated_usd"])
+
+
+    def test_adapters_preserve_partial_usage_through_ledger(self):
+        from app.gemini_vertex import message as gemini
+        from app.opencode_bedrock import message as gateway
+        from app.ollama_local import result as ollama
+
+        with Call(self.store, {"ai": {"provider": "gemini"}}, "fixture", "Chat") as call:
+            call.complete(gemini("fixture", [{"text": "ok"}], {"promptTokenCount": 100}, "STOP"))
+        with Call(self.store, {"ai": {"provider": "opencode"}}, "fixture", "Chat") as call:
+            call.complete(gateway("fixture", "ok", [], {"completion_tokens": None, "prompt_tokens": "invalid"}))
+        with Call(self.store, {"ai": {"provider": "opencode"}}, "fixture", "Chat") as call:
+            call.complete(gateway("fixture", "ok", [], {"completion_tokens": 0, "prompt_tokens": 0}))
+        with Call(self.store, {"ai": {"provider": "ollama"}}, "fixture", "Chat") as call:
+            call.complete(ollama("fixture", "ok", [], {"done": True, "eval_count": 4}))
+        self.assertTrue(call.reported)
+        records = [json.loads(row["tokens"]) for row in self.store.rows("SELECT tokens FROM usage_events ORDER BY created")]
+        self.assertNotIn("output_tokens", records[0])
+        self.assertEqual(records[0]["input_tokens"], 100)
+        self.assertEqual(records[1]["_incomplete"], {"input_tokens": "invalid", "output_tokens": "null", "cache_partition": "unverified"})
+        self.assertEqual((records[2]["input_tokens"], records[2]["output_tokens"]), (0, 0))
+        self.assertNotIn("input_tokens", records[3])
+        self.assertEqual(report(self.store)["totals"]["cost_coverage"], "partial")
+
+    def test_responses_bridge_and_anthropic_sdk_do_not_fill_unset_fields(self):
+        from anthropic.types import Usage
+        from app.opencode_bedrock import message
+        from app.opencode_responses import result
+        from app.usage_fields import raw
+
+        response = {"status": "completed", "output": [{"type": "message", "content": [{"type": "output_text", "text": "ok"}]}],
+                    "usage": {"output_tokens": 6}}
+        self.assertEqual(raw(result(response, "fixture", message).usage), {"output_tokens": 6})
+        sdk = Usage.model_construct(input_tokens=5)
+        self.assertEqual(raw(sdk), {"input_tokens": 5})
+        with Call(self.store, self.cfg, "fixture", "Chat") as call:
+            call.complete({"usage": sdk})
+        data = report(self.store)["totals"]
+        self.assertEqual(data["input_tokens"], 5)
+        self.assertIsNone(data["estimated_usd"])
+
+
+    def test_cache_partition_mixed_invoice_and_known_only_budget(self):
+        from app.usage import enforce_budget
+
+        config = {"ai": {"provider": "bedrock-openai"}}
+        with Call(self.store, config, "fixture", "Chat") as call:
+            call.complete({"usage": {"input_tokens": 1_000_000, "output_tokens": 0,
+                                    "input_tokens_details": {"cached_tokens": 0}}})
+        with Call(self.store, config, "fixture", "Chat") as call:
+            call.complete({"usage": {"input_tokens": 50, "output_tokens": 2,
+                                    "input_tokens_details": {"cached_tokens": None}}})
+        with Call(self.store, config, "alias", "Chat") as call:
+            call.complete({"model": "fixture", "usage": None})
+        current = monthly(self.store)["month"]
+        reconcile(self.store, {"month": current, "model": "fixture", "amount": 5})
+        save_budget(self.store, {"monthly_usd": 2.01, "mode": "stop"})
+        data = report(self.store)
+        for row in (data["totals"], data["daily"][0], data["models"][0], data["monthly"]):
+            self.assertEqual((row["estimated_usd"], row["cost_coverage"]), (2, "partial"))
+            self.assertEqual((row["unpriced_requests"], row["missing_usage_calls"]), (1, 1))
+        self.assertEqual(data["monthly"]["budget_status"], "coverage_unknown")
+        self.assertIsNone(data["bill_comparisons"][0]["difference_usd"])
+        enforce_budget(self.store)
+        save_budget(self.store, {"monthly_usd": 2, "mode": "stop"})
+        self.assertEqual(monthly(self.store)["budget_status"], "reached")
+        with self.assertRaisesRegex(ValueError, "budget reached"):
+            enforce_budget(self.store)

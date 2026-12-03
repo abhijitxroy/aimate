@@ -68,3 +68,7 @@ BILL-01 records verified provider counters without padding missing fields with
 zero. Estimates and invoice differences remain unavailable where usage cannot
 support them. Reconciliation against an authorized TokenGen account and region
 remains open. See [Usage and billing](billing.md).
+
+Batch 05 preserves missing provider counters and exposes coverage in model,
+day, invoice and budget summaries. Stop mode continues to enforce the known
+estimate only. Live provider and invoice reconciliation remain open.

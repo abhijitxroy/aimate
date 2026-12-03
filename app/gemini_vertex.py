@@ -158,23 +158,15 @@ def message(model, parts, usage, reason, context=None):
         raise ValueError("Gemini returned no answer. Retry with a narrower question.")
     # Opaque provider parts/signatures stay with their own model, never cross-provider.
     blocks[0].update(vertex_model=model, vertex_parts=parts, vertex_context=context)
-    incoming = {"input_tokens": 0, "output_tokens": 0}
-    if usage is not None:
-        prompt, cached = usage.get("promptTokenCount", 0), usage.get("cachedContentTokenCount", 0)
-        output, thoughts = usage.get("candidatesTokenCount", 0), usage.get("thoughtsTokenCount", 0)
-        if any(type(n) is not int or n < 0 for n in (prompt, cached, output, thoughts)) or cached > prompt:
-            raise ValueError("Gemini returned invalid usage counts.")
-        incoming = {"input_tokens": prompt - cached, "output_tokens": output + thoughts, "cache_read_input_tokens": cached}
+    from app.usage_fields import gemini, message_usage
     try:
         result = Message.model_validate({"id": "gemini-reply", "type": "message", "role": "assistant", "model": model,
             "content": blocks, "stop_reason": "max_tokens" if reason == "MAX_TOKENS" else
                 "tool_use" if any(b["type"] == "tool_use" for b in blocks) else "end_turn",
-            "stop_sequence": None, "usage": incoming})
+            "stop_sequence": None, "usage": {"input_tokens": 0, "output_tokens": 0}})
     except (ValueError, TypeError):
         raise ValueError("Gemini returned an invalid answer format.") from None
-    if usage is None:
-        result.usage = None
-    return result
+    return result.model_copy(update={"usage": message_usage(gemini(usage))})
 
 
 class Client:

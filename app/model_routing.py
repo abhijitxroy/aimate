@@ -67,24 +67,26 @@ async def select_model(ai, mode, classify):
 
 
 def anthropic_usage(value):
-    result={key:getattr(value,key,0) or 0 for key in ("input_tokens","output_tokens")}
-    for key in ("cache_read_input_tokens","cache_creation_input_tokens"):
-        count=getattr(value,key,0) or 0
-        if count: result[key]=count
-    return result
+    from app.usage_fields import counter, raw
+    fields = raw(value)
+    keys = ("input_tokens", "output_tokens", "cache_read_input_tokens", "cache_creation_input_tokens")
+    return {key: fields[key] for key in keys if counter(fields.get(key))}
+
 
 
 def add_usage(usage, by_model, model, incoming):
+    from app.usage_fields import counter
+    incoming = incoming if isinstance(incoming, dict) else {}
     row = by_model.setdefault(model, {"input_tokens": 0, "output_tokens": 0})
     for key in ("input_tokens", "output_tokens"):
-        value = incoming.get(key, 0) or 0
+        value = incoming[key] if counter(incoming.get(key)) else 0
         usage[key] += value
         row[key] += value
     # Responses input_tokens already includes cached input. Anthropic reports
     # read/write cache tokens separately from its ordinary input count.
     if incoming.get("input_tokens_details") is None:
         for key in ("cache_read_input_tokens","cache_creation_input_tokens"):
-            value=incoming.get(key,0) or 0
+            value = incoming[key] if counter(incoming.get(key)) else 0
             if value:
                 usage[key]=usage.get(key,0)+value
                 row[key]=row.get(key,0)+value
