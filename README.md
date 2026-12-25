@@ -23,37 +23,122 @@ No ChatGPT password or API key is entered in AiMate for this flow.
 
 ## AiMate console walkthrough
 
-These four views use sample workspace data. They show the full AiMate console.
-The [public interface preview](https://abhijitxroy.github.io/aimate/) is browser-only.
-See [local setup](docs/live-setup.md) for live model and service access.
+Explore the console and its tools. Click any screenshot to open it at full size.
+Screenshots use sample or sanitized data. Controls vary by edition and provider. Try the [browser demo](https://abhijitxroy.github.io/aimate/)
+or follow the [local setup guide](docs/live-setup.md) for live model and service access.
 
-### 1. One workspace for engineering investigations
-
-![AiMate workspace with project navigation, a sample conversation, the Askbar and system monitor](docs/assets/aimate-console.webp)
-
-- **Major feature:** Start an investigation from one workspace and follow its conversation, configured connections and source references.
-- **What sets it apart:** A single thread can connect evidence across repository changes, Jira issues and Jenkins builds. Supported write actions appear for explicit confirmation before AiMate sends the change to a service.
-
-### 2. Projects, recent chats and personal tools
-
-![AiMate sidebar with sample projects and recent chats](docs/assets/aimate-console-projects.webp)
-
-- **Major feature:** Organize chats by project and reopen recent or archived investigations. The full console keeps Favorites, My Diary and To-do in the same sidebar.
-- **What sets it apart:** Project history and personal work records stay within reach, so a follow-up can start with saved context.
-
-### 3. Turn a conversation into a follow-up
-
-![AiMate confirming that it added a sample follow-up task to the workspace](docs/assets/aimate-console-conversation.webp)
-
-- **Major feature:** Ask AiMate to add a workspace To-do and see the result in the conversation.
-- **What sets it apart:** The next step can become a workspace task without switching away from the investigation. Changes to connected services follow a separate review and confirmation flow.
-
-### 4. Model and response controls in the Askbar
-
-![AiMate Askbar with model and style selectors, private mode, formatting and attachments](docs/assets/aimate-console-askbar.webp)
-
-- **Major feature:** Choose an available model mode, add an attachment and use the response controls supported by your build.
-- **What sets it apart:** The request controls sit beside the prompt, so you can choose how to handle each question. The public local build supports ChatGPT account, Anthropic API and AWS Bedrock connections. Model access depends on the configured account.
+<table>
+  <tr>
+    <td width="42%" valign="middle">
+      <h3>One workspace for investigations</h3>
+      <p>Follow a review in the same workspace where you keep your project chats, connections, and source references.</p>
+      <p>A single conversation can bring together evidence from a change, an issue, and a build. Supported service writes require your confirmation.</p>
+    </td>
+    <td width="58%" valign="middle" align="center">
+      <a href="docs/assets/aimate-walkthrough-overview.webp"><img src="docs/assets/aimate-walkthrough-overview.webp" alt="Full AiMate console with project navigation, a sample review, the Askbar, and the system monitor." width="420"></a>
+    </td>
+  </tr>
+  <tr>
+    <td width="42%" valign="middle">
+      <h3>Ask AiMate bar</h3>
+      <p>Write a prompt, attach context, and choose how AiMate should respond. The available model and mode choices depend on your setup.</p>
+      <p>The controls sit beside the prompt, so you can adjust a single request without switching views.</p>
+    </td>
+    <td width="58%" valign="middle" align="center">
+      <a href="docs/assets/aimate-walkthrough-askbar.webp"><img src="docs/assets/aimate-walkthrough-askbar.webp" alt="Askbar with formatting tools, model selection, Final Review, private mode, and attachments." width="420"></a>
+    </td>
+  </tr>
+  <tr>
+    <td width="42%" valign="middle">
+      <h3>Final Review</h3>
+      <p>Configure reviewer models and pick a lead model to synthesize their findings.</p>
+      <p>The result can bring independent findings together in one review, with disagreements and gaps visible before you act.</p>
+    </td>
+    <td width="58%" valign="middle" align="center">
+      <a href="docs/assets/aimate-walkthrough-final-review.webp"><img src="docs/assets/aimate-walkthrough-final-review.webp" alt="Final Review panel with sample reviewer models and a lead model selector." width="340"></a>
+    </td>
+  </tr>
+  <tr>
+    <td width="42%" valign="middle">
+      <h3>Connections &amp; settings</h3>
+      <p>Set up model access and connect the services you use for engineering work. Availability depends on your installation and account.</p>
+      <p>Model and service connections have their own settings, so you can change a provider without reorganizing your project chats.</p>
+    </td>
+    <td width="58%" valign="middle" align="center">
+      <a href="docs/assets/aimate-walkthrough-settings.webp"><img src="docs/assets/aimate-walkthrough-settings.webp" alt="Connections and settings with example provider setup and an automatic model policy." width="340"></a>
+    </td>
+  </tr>
+  <tr>
+    <td width="42%" valign="middle">
+      <h3>Appearance</h3>
+      <p>Choose a theme and adjust the console typography, chat width, or transparency to suit how you work.</p>
+      <p>Theme previews let you see the color palettes before selecting one.</p>
+    </td>
+    <td width="58%" valign="middle" align="center">
+      <a href="docs/assets/aimate-walkthrough-appearance.webp"><img src="docs/assets/aimate-walkthrough-appearance.webp" alt="Appearance controls for themes, typography, and transparency." width="280"></a>
+    </td>
+  </tr>
+  <tr>
+    <td width="42%" valign="middle">
+      <h3>Usage &amp; billing</h3>
+      <p>See recorded tokens, model calls, estimated spend, and budget information over the selected period.</p>
+      <p>Partial estimates are identified on the dashboard, so gaps in pricing data are visible alongside usage.</p>
+    </td>
+    <td width="58%" valign="middle" align="center">
+      <a href="docs/assets/aimate-walkthrough-usage.webp"><img src="docs/assets/aimate-walkthrough-usage.webp" alt="Usage and billing showing sample spend, token counts, call volumes, and a monthly budget." width="420"></a>
+    </td>
+  </tr>
+  <tr>
+    <td width="42%" valign="middle">
+      <h3>Tools at your fingertips</h3>
+      <p>Open Favorites, Utilities, My Diary, To-do, and usage from the workspace sidebar.</p>
+      <p>The shortcuts stay alongside your projects and recent chats, where you can return to the investigation quickly.</p>
+    </td>
+    <td width="58%" valign="middle" align="center">
+      <a href="docs/assets/aimate-walkthrough-tools.webp"><img src="docs/assets/aimate-walkthrough-tools.webp" alt="AiMate sidebar with sample projects and shortcuts for Favorites, Utilities, My Diary, To-do, and usage." width="185"></a>
+    </td>
+  </tr>
+  <tr>
+    <td width="42%" valign="middle">
+      <h3>To-do</h3>
+      <p>Capture a follow-up, assign it to a project, and track priority, progress, and completion evidence.</p>
+      <p>A conversation can produce a workspace task, and the task list gives you a place to record how the follow-up was verified.</p>
+    </td>
+    <td width="58%" valign="middle" align="center">
+      <a href="docs/assets/aimate-walkthrough-todo.webp"><img src="docs/assets/aimate-walkthrough-todo.webp" alt="To-do form with priority and project controls, filters, and sample completed tasks." width="405"></a>
+    </td>
+  </tr>
+  <tr>
+    <td width="42%" valign="middle">
+      <h3>Utilities</h3>
+      <p>Use the document formatter, calculator, reports, or morning briefing from the utilities menu.</p>
+      <p>Draft a status report in your current chat or open a briefing to review work by status.</p>
+    </td>
+    <td width="58%" valign="middle" align="center">
+      <a href="docs/assets/aimate-walkthrough-utilities.webp"><img src="docs/assets/aimate-walkthrough-utilities.webp" alt="Utilities menu with document formatter, calculator, reports, and morning briefing." width="220"></a>
+    </td>
+  </tr>
+  <tr>
+    <td width="42%" valign="middle">
+      <h3>Favorite messages</h3>
+      <p>Save a specific answer you expect to revisit, such as a review summary or an explanation.</p>
+      <p>You can return to the saved message without searching through the full conversation.</p>
+    </td>
+    <td width="58%" valign="middle" align="center">
+      <a href="docs/assets/aimate-walkthrough-favorites.webp"><img src="docs/assets/aimate-walkthrough-favorites.webp" alt="Favorite messages showing a saved sample answer and pull request summary." width="390"></a>
+    </td>
+  </tr>
+  <tr>
+    <td width="42%" valign="middle">
+      <h3>My Diary</h3>
+      <p>Store reusable notes and preferences, filter records by project, and open saved prompts.</p>
+      <p>Relevant records can provide context on a later question, and the diary gives you one place to edit them.</p>
+    </td>
+    <td width="58%" valign="middle" align="center">
+      <a href="docs/assets/aimate-walkthrough-diary.webp"><img src="docs/assets/aimate-walkthrough-diary.webp" alt="My Diary with search, saved prompts, and an example reusable note." width="390"></a>
+    </td>
+  </tr>
+</table>
 
 ## Try without credentials
 
