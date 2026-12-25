@@ -30,10 +30,8 @@ Jenkins require the backend, appropriate credentials and network access.
 For office use, continue running the local app on your office laptop.
 Publishing a public frontend does not grant access to your local data.
 
-## Intel sandbox
+## Private deployments
 
-The Nexus workflow is manual and refuses to publish unless GitHub reports
-that its Pages site has private visibility. Private repository visibility
-alone does not make a Pages site private. The workflow packages only
-`applications/aimate` frontend assets, excluding Nexus documentation and all
-runtime data. A repository administrator must configure private Pages first.
+A private repository does not automatically make its Pages site private.
+Use your organization's approved private hosting and verify who can access
+the deployed site before publishing organization-specific content.
