@@ -87,10 +87,6 @@ process restarts. Conversation and audit history persist; restarting invalidates
 old pending proposals. Demo settings are fixed and reject credential changes.
 Stop the server and run `.\run.ps1` for live mode.
 
-![Offline demo with fictional build evidence](docs/assets/demo-evidence.png)
-
-![Confirmed simulated Jira comment](docs/assets/demo-confirmation.png)
-
 ### GitHub Pages and hosting
 
 The root `index.html` and `assets/` contain the responsive landing page and
