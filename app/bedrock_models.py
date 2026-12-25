@@ -17,7 +17,7 @@ PRESETS = [
 
 def presets(endpoint="runtime"):
     return [{"id": ident.removeprefix("us.") if endpoint == "mantle" else ident,
-             "label": label, "source": "Organization preset"} for ident, label in PRESETS]
+             "label": label, "source": "Bedrock example"} for ident, label in PRESETS]
 
 
 async def discover_models(ai, *, transport=None):
