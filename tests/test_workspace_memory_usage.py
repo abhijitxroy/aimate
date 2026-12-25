@@ -75,14 +75,14 @@ class WorkspaceTests(unittest.TestCase):
         self.assertEqual(self.store.rows("SELECT * FROM memory_index WHERE conversation=?", (self.cid,)), [])
 
     def test_move_group_keeps_entire_subtree_chats_and_diary(self):
-        source = self.store.create_group("Intel", "project")
+        source = self.store.create_group("Example Project", "project")
         child = self.store.create_group("CI", "module", source)
         target = self.store.create_group("Work", "project")
         self.store.move_conversation(self.cid, child)
         self.store.execute("INSERT INTO knowledge VALUES ('note','key','value',?,1)", (child,))
         before = self.store.history(self.cid)
         result = self.client.patch(f"/api/groups/{source}", headers=self.headers,
-                                   json={"name": "Intel", "parent": target})
+                                   json={"name": "Example Project", "parent": target})
         self.assertEqual(result.status_code, 200)
         self.assertEqual(self.store.rows("SELECT parent FROM conversation_groups WHERE id=?", (source,))[0]["parent"], target)
         self.assertEqual(self.store.rows("SELECT parent FROM conversation_groups WHERE id=?", (child,))[0]["parent"], source)
@@ -90,7 +90,7 @@ class WorkspaceTests(unittest.TestCase):
         self.assertEqual(self.store.history(self.cid), before)
         self.assertEqual(self.store.rows("SELECT group_id FROM knowledge WHERE id='note'")[0]["group_id"], child)
         self.assertEqual(self.client.patch(f"/api/groups/{source}", headers=self.headers,
-                                          json={"name": "Intel", "parent": None}).status_code, 200)
+                                          json={"name": "Example Project", "parent": None}).status_code, 200)
 
     def test_group_move_rejects_cycles_duplicate_names_and_excess_depth(self):
         source = self.store.create_group("Source")

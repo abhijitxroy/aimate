@@ -70,11 +70,11 @@ class ValidationTests(unittest.TestCase):
 
     def test_github_organization_url_normalizes_mixed_repositories(self):
         cfg = self.config()
-        cfg["github"].update(url="https://github.com/intel-innersource/",
-                             repos=["abhijitxroy/aimate", "frameworks.devops.oneapi.ci"])
+        cfg["github"].update(url="https://github.com/example-org/",
+                             repos=["abhijitxroy/aimate", "ci-pipeline"])
         result = validate_config(cfg, {})["github"]
         self.assertEqual(result["url"], "https://api.github.com")
-        self.assertEqual(result["repos"], ["abhijitxroy/aimate", "intel-innersource/frameworks.devops.oneapi.ci"])
+        self.assertEqual(result["repos"], ["abhijitxroy/aimate", "example-org/ci-pipeline"])
 
     def test_github_repository_and_pr_links_normalize(self):
         cfg = self.config()

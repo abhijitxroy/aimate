@@ -203,7 +203,7 @@ def create_app(store=None, services_factory=Services, client_factory=ai_client, 
     async def bedrock_models(discover: bool = False, session=Depends(auth)):
         from app.bedrock_models import presets, discover_models
         ai = store.config().get("ai", {})
-        result = {"models": [], "message": "Organization presets. Refresh models to list the saved account and region. Access is verified only by Save & test."}
+        result = {"models": [], "message": "Bedrock examples. Refresh models to list models for the saved AWS account and region. Access is verified only by Save & test."}
         if discover:
             if demo or ai.get("provider") != "bedrock":
                 raise HTTPException(409, "Save a live Bedrock connection before refreshing models.")

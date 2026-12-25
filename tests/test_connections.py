@@ -179,13 +179,13 @@ class ConnectionTests(unittest.TestCase):
 
     def test_organization_url_save_uses_api_and_keeps_token(self):
         result = self.client.put("/api/settings/github", headers=self.headers,
-                                 json={"url": "https://github.com/intel-innersource/",
-                                       "repos": ["abhijitxroy/aimate", "frameworks.devops.oneapi.ci"],
+                                 json={"url": "https://github.com/example-org/",
+                                       "repos": ["abhijitxroy/aimate", "ci-pipeline"],
                                        "token": ""})
         self.assertEqual(result.status_code, 200)
         saved = self.store.config()["github"]
         self.assertEqual(saved["url"], "https://api.github.com")
-        self.assertEqual(saved["repos"], ["abhijitxroy/aimate", "intel-innersource/frameworks.devops.oneapi.ci"])
+        self.assertEqual(saved["repos"], ["abhijitxroy/aimate", "example-org/ci-pipeline"])
         self.assertEqual(saved["token"], "github-private-token")
 
     def test_other_services_return_actual_target_details(self):

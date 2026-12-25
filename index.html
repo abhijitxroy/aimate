@@ -217,7 +217,7 @@
         <div id="bedrockModelChoices" hidden>
           <label>Standard model<select id="bedrockModel"><option value="custom">Custom model / profile ID</option></select></label>
           <button id="refreshBedrockModels" type="button">Refresh available models</button>
-          <p id="bedrockModelsHint" class="hint" role="status">Organization presets; model access must be tested.</p>
+          <p id="bedrockModelsHint" class="hint" role="status">Model examples; availability depends on your AWS account and region.</p>
         </div>
         <div id="chatgptConnection" hidden>
           <div class="test-row"><label>Account<select id="chatgptAccount"><option value="">Add a ChatGPT account</option></select></label><button id="connectChatGPT" type="button" data-oai-siwc-button>Continue with ChatGPT</button><button id="disconnectChatGPT" type="button" hidden>Disconnect</button></div>
@@ -250,7 +250,7 @@
         <div class="connection-summary" data-connection-summary="github" role="status"></div>
         <div class="fields two"><label>GitHub API or organization URL<input name="github.url" placeholder="https://api.github.com"></label><label>Personal access token<input name="github.token" type="password" autocomplete="off" placeholder="Leave blank to keep saved token"></label></div>
         <label>Repositories · name or GitHub link, one per line<textarea name="github.repos" rows="3" placeholder="owner/repository"></textarea></label>
-        <p class="hint">Personal and Intel repos on github.com use the same API. Paste OWNER/REPO or a repo link; an organization URL also accepts short repo names. Private repos need a token. Enterprise: https://github.company.com/api/v3.</p>
+        <p class="hint">Personal and organization repos on github.com use the same API. Paste OWNER/REPO or a repo link; an organization URL also accepts short repo names. Private repos need a token. Enterprise: https://github.company.com/api/v3.</p>
         <div class="test-row"><label class="check"><input name="github.clear_token" type="checkbox">Remove saved token</label><button type="button" data-test="github">Save & check repositories</button></div>
         <div id="test-github" class="connection-result" aria-live="polite"></div>
       </fieldset>
