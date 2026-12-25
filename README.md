@@ -8,10 +8,9 @@ ChatGPT Responses or Claude tool calling, SQLite and plain browser JavaScript.
 
 **[Try the public demo →](https://abhijitxroy.github.io/aimate/)**
 
-The public showcase runs in your browser with fictional data and scripted
-answers. You can inspect evidence, confirm or cancel sample changes, and reset
-the demo. It requires no account, tokens or AI subscription.
-The live AI integration is available in the local Python application below.
+The public interface preview opens in your browser without an account or token.
+For fictional data and scripted answers, run the local demo below. Live AI and
+authorized project access use the local Python application.
 
 **[Set up real GitHub questions →](docs/live-setup.md)** — add AI access and one
 repository. Public GitHub repositories can be read without a token.
@@ -20,6 +19,40 @@ For local ChatGPT access, choose **ChatGPT account → Continue with ChatGPT**
 in Settings, review permission on OpenAI's page, then select an available model.
 Plan eligibility and a real answer must be verified with your own account.
 No ChatGPT password or API key is entered in AiMate for this flow.
+
+## AiMate console walkthrough
+
+These four views use sample workspace data. They show the full AiMate console.
+The [public interface preview](https://abhijitxroy.github.io/aimate/) is browser-only.
+See [local setup](docs/live-setup.md) for live model and service access.
+
+### 1. One workspace for engineering investigations
+
+![AiMate workspace with project navigation, a sample conversation, the Askbar and system monitor](docs/assets/aimate-console.webp)
+
+- **Major feature:** Start an investigation from one workspace and follow its conversation, configured connections and source references.
+- **What sets it apart:** A single thread can connect evidence across repository changes, Jira issues and Jenkins builds. Supported write actions appear for explicit confirmation before AiMate sends the change to a service.
+
+### 2. Projects, recent chats and personal tools
+
+![AiMate sidebar with sample projects and recent chats](docs/assets/aimate-console-projects.webp)
+
+- **Major feature:** Organize chats by project and reopen recent or archived investigations. The full console keeps Favorites, My Diary and To-do in the same sidebar.
+- **What sets it apart:** Project history and personal work records stay within reach, so a follow-up can start with saved context.
+
+### 3. Turn a conversation into a follow-up
+
+![AiMate confirming that it added a sample follow-up task to the workspace](docs/assets/aimate-console-conversation.webp)
+
+- **Major feature:** Ask AiMate to add a workspace To-do and see the result in the conversation.
+- **What sets it apart:** The next step can become a workspace task without switching away from the investigation. Changes to connected services follow a separate review and confirmation flow.
+
+### 4. Model and response controls in the Askbar
+
+![AiMate Askbar with model and style selectors, private mode, formatting and attachments](docs/assets/aimate-console-askbar.webp)
+
+- **Major feature:** Choose an available model mode, add an attachment and use the response controls supported by your build.
+- **What sets it apart:** The request controls sit beside the prompt, so you can choose how to handle each question. The public local build supports ChatGPT account, Anthropic API and AWS Bedrock connections. Model access depends on the configured account.
 
 ## Try without credentials
 
