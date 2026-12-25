@@ -142,7 +142,7 @@ Actions read access, then shows a confirmation card. Confirming rechecks access
 and saves the local repository list. This works in read mode; credentials stay in
 Settings. Failed checks leave the list unchanged.
 
-Bedrock Advanced provides Standard and Analysis dropdowns with the organization's
+Bedrock Advanced provides Standard and Analysis dropdowns with example
 Haiku/Sonnet/Opus 5.5, Fable 5.2, and Opus/Sonnet 5 presets, plus custom IDs.
 **Refresh available models** reads AWS's current catalog for the saved region and
 endpoint. It does not invoke any model or verify inference permission; use
