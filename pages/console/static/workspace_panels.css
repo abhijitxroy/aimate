@@ -1,0 +1,472 @@
+/* Theme-aware surfaces shared by workspace tools. Remove this stylesheet to use the original presentation. */
+:is(#settingsDialog, #todoDialog, #knowledgeDialog, #libraryDialog, #accessDialog, #documentFormatter, #utilitiesDialog, #usageDialog) {
+  --tool-blue: light-dark(#175ea6, #79baff);
+  --tool-violet: light-dark(#6042a5, #bb9aff);
+  --tool-teal: light-dark(#087265, #67e2c7);
+  --tool-amber: light-dark(#895014, #ffc078);
+  --tool-pink: light-dark(#a2385d, #ff9cbd);
+  --tool-surface: color-mix(in srgb, var(--panel) 54%, var(--bg));
+  --tool-color: var(--tool-blue);
+}
+:is(#todoDialog, #knowledgeDialog, #libraryDialog, #accessDialog, #documentFormatter, #utilitiesDialog) {
+  background: radial-gradient(ellipse at 0 0, color-mix(in srgb, var(--tool-color) 11%, transparent), transparent 56%), var(--bg);
+  padding: clamp(15px, 3.2vw, 28px);
+  border-radius: 20px;
+}
+:is(#todoDialog, #knowledgeDialog, #libraryDialog, #accessDialog, #documentFormatter) > .dialog-head {
+  position: sticky; top: calc(-1 * clamp(15px, 3.2vw, 28px)); z-index: 2;
+  padding: 10px 0; margin-bottom: 14px; border-bottom: 1px solid var(--line);
+  background: color-mix(in srgb, var(--tool-surface) 87%, transparent);
+  backdrop-filter: blur(14px);
+}
+:is(#settingsDialog, #todoDialog, #knowledgeDialog, #libraryDialog, #accessDialog, #documentFormatter, #utilitiesDialog) h2 {
+  font-size: clamp(1.25rem, 2.1vw, 1.65rem); font-weight: 620; letter-spacing: -.035em;
+}
+#todoDialog, #accessDialog { --tool-color: var(--tool-teal); }
+#knowledgeDialog, #libraryDialog { --tool-color: var(--tool-violet); }
+#documentFormatter, #utilitiesDialog { --tool-color: var(--tool-amber); }
+
+.chat-action-status { display: inline-block; padding: 3px 9px; border-radius: 999px; color: var(--muted); background: color-mix(in srgb, currentColor 11%, transparent); font-size: .82rem; font-weight: 600; }
+.chat-action-status[data-status="pending"] { color: light-dark(#08744d, #72e9aa); }
+.chat-action-status[data-status="processing"] { color: var(--accent); }
+
+/* A consistent service hierarchy with status colors that retain their meaning. */
+#settingsDialog { width: min(910px, calc(100vw - 20px)); background: var(--bg); }
+#settingsDialog .settings-header {
+  background: linear-gradient(120deg, color-mix(in srgb, var(--tool-blue) 13%, var(--tool-surface)), var(--bg) 72%);
+}
+#settingsDialog .settings-tabs { padding: 0; gap: 6px; background: transparent; border: 0; }
+#settingsDialog .settings-tabs button {
+  justify-content: flex-start; padding: 7px 10px; min-height: 38px;
+  border-color: var(--line); background: var(--tool-surface); color: var(--text);
+}
+#settingsDialog :is([data-settings-tab="ai"], #settings-ai) { --tool-color: var(--tool-violet); }
+#settingsDialog :is([data-settings-tab="github"], #settings-github) { --tool-color: var(--tool-teal); }
+#settingsDialog :is([data-settings-tab="jenkins"], #settings-jenkins) { --tool-color: var(--tool-amber); }
+#settingsDialog :is([data-settings-tab="organization_wiki"], #settings-organization-wiki) { --tool-color: var(--tool-pink); }
+#settingsDialog :is([data-settings-tab="artifactory"], #settings-artifactory) { --tool-color: var(--tool-teal); }
+#settingsDialog :is([data-settings-tab="changes"], #settings-changes) { --tool-color: var(--tool-violet); }
+#settingsDialog .settings-tabs button[aria-selected="true"] {
+  border-color: color-mix(in srgb, var(--tool-color) 68%, var(--line));
+  background: color-mix(in srgb, var(--tool-color) 15%, var(--tool-surface));
+  color: var(--text);
+}
+#settingsDialog .settings-tabs .connection-dot { margin-inline-start: auto; }
+#settingsDialog #settingsForm > fieldset[data-settings-panel],
+#settingsDialog #settingsForm > [data-settings-panel="ai"] > :where(fieldset, #finalReviewSettings) {
+  min-width: 0; padding: clamp(13px, 2.7vw, 23px); border: 1px solid var(--line); border-radius: 16px;
+  background: linear-gradient(150deg, color-mix(in srgb, var(--tool-color) 9%, var(--tool-surface)), var(--tool-surface) 54%);
+}
+#settingsForm [data-settings-panel] legend { color: var(--tool-color); font-size: 1rem; font-weight: 620; }
+#settings-ai > :is(fieldset, #finalReviewSettings) { margin: 14px 0 16px; min-width: 0; }
+#settings-ai > #finalReviewSettings > summary {
+  cursor: pointer;
+  color: var(--text);
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.4;
+}
+#settings-ai > #finalReviewSettings > summary::marker { color: var(--tool-color); }
+#settings-ai > #finalReviewSettings > summary:focus-visible {
+  outline: 2px solid var(--tool-color);
+  outline-offset: 4px;
+  border-radius: 4px;
+}
+#settings-ai > #finalReviewSettings[open] > summary { margin-block-end: 12px; }
+#settings-ai > #finalReviewSettings > label { margin-block-end: 12px; }
+#settingsForm .connection-summary {
+  inline-size: fit-content; padding: 5px 10px; border-radius: 100px; font-weight: 620;
+  color: var(--status-color, var(--signal));
+  border: 1px solid color-mix(in srgb, var(--status-color, var(--signal)) 32%, transparent);
+  background: color-mix(in srgb, var(--status-color, var(--signal)) 10%, var(--bg));
+}
+#settingsForm .connection-summary[data-state="passed"] { --status-color: var(--label-green, var(--tool-teal)); }
+#settingsForm .connection-summary[data-state="failed"] { --status-color: var(--label-red, var(--tool-pink)); }
+#settingsForm .connection-summary[data-state="partial"] { --status-color: var(--label-orange, var(--tool-amber)); }
+#settingsForm .connection-summary[data-state="unchecked"] { --status-color: var(--muted); }
+#settingsForm .connection-summary .connection-dot { background: var(--status-color, var(--signal)); }
+#settingsForm .connection-result:not(:empty) {
+  margin-top: 13px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 11px;
+  background: color-mix(in srgb, var(--bg) 75%, transparent);
+}
+#settingsForm .connection-result > p { margin: 0; font-size: .9rem; }
+#settingsForm [data-settings-panel] .test-row { gap: 10px; }
+#settingsForm [data-settings-panel] .test-row [data-test] { font-weight: 580; }
+#settingsForm .settings-admin-tools { gap: 9px; }
+#settingsForm .settings-admin-tools button {
+  min-height: 44px; text-align: left; border-color: var(--line); background: var(--bg);
+}
+#settingsForm .settings-admin-tools button:hover {
+  border-color: var(--tool-color); background: color-mix(in srgb, var(--tool-color) 9%, var(--bg));
+}
+#settingsForm :is(#adminWriteControls, .admin-security), #accessDialog :is(form, details) {
+  padding: 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--tool-surface);
+}
+#settingsForm .admin-security, #accessDialog form { margin-top: 12px; }
+#settingsForm #adminWriteControls .hint { margin: 5px 0 0; }
+
+/* To-do keeps the data columns readable when notes and task names are long. */
+#todoDialog .todo-add {
+  padding: 14px; margin-block: 12px; border: 1px solid var(--line); border-radius: 14px;
+  background: linear-gradient(130deg, color-mix(in srgb, var(--tool-teal) 8%, var(--tool-surface)), var(--tool-surface));
+}
+#todoDialog #todoTitle { min-height: 62px; }
+#todoDialog .todo-project-label { max-width: 34%; color: var(--muted); flex: 0 0 auto; }
+:is(#todoProject, #todoProjectFilter, #diaryProjectFilter) { max-width: min(100%, 230px); }
+#todoDialog .record-toolbar { gap: 8px; margin-block: 14px 8px; }
+#todoDialog .record-toolbar > :is(input, select) { width: auto; max-width: 100%; min-width: 0; }
+#todoDialog #todoSearch { flex: 1 1 160px; }
+#todoDialog #todoCount { font-size: .83rem; }
+#todoDialog { --todo-panel-padding: clamp(15px, 3.2vw, 28px); padding: 0; overflow: hidden; }
+#todoDialog[open] { display: flex; flex-direction: column; }
+#todoDialog > .dialog-head {
+  position: static; flex: none; gap: 8px; margin: 0;
+  padding: 10px var(--todo-panel-padding);
+}
+:is(#todoDialog, #favoritesDialog) > .dialog-head .dialog-actions { display: flex; align-items: center; gap: 8px; }
+:is(#todoDialog, #favoritesDialog) > .dialog-head .dialog-actions > button {
+  display: grid; place-items: center; width: 34px; height: 34px;
+  padding: 0; border: 0; border-radius: 8px; background: transparent; box-shadow: none;
+}
+:is(#todoDialog, #favoritesDialog) > .dialog-head .dialog-actions > button:hover {
+  background: color-mix(in srgb, currentColor 12%, transparent);
+}
+:is(#todoDialog, #favoritesDialog) > .dialog-head .dialog-actions > button:focus-visible {
+  outline: 2px solid var(--accent); outline-offset: 2px;
+}
+:is(#todoDialog, #favoritesDialog) > .dialog-head .dialog-actions svg {
+  display: block; width: 18px; height: 18px; fill: none; stroke: currentColor;
+  stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round;
+}
+:is(#todoViewToggle, #favoritesViewToggle) { color: #fff; }
+:is(#todoViewToggle, #favoritesViewToggle) svg { filter: drop-shadow(0 0 1px #263348); }
+#todoDialog #todoViewToggle[aria-expanded="false"] .todo-restore-icon,
+#todoDialog #todoViewToggle[aria-expanded="true"] .todo-maximize-icon,
+#favoritesViewToggle[aria-pressed="false"] .restore-icon,
+#favoritesViewToggle[aria-pressed="true"] .maximize-icon { display: none; }
+#todoDialog #todosEditLock[data-locked="true"] { color: var(--tool-blue); }
+#todoDialog #todosEditLock[data-locked="false"] { color: var(--label-orange, var(--tool-amber)); }
+#todoDialog > .dialog-head .close { color: var(--label-red, #ff7389); }
+#todoDialog .todo-body {
+  min-height: 0; overflow: auto; overscroll-behavior: contain;
+  padding: 14px var(--todo-panel-padding) var(--todo-panel-padding);
+}
+#todoDialog .todo-task-field { flex: 1 0 100%; min-width: 0; color: var(--muted); }
+#todoDialog .todo-task-field textarea { min-width: 0; }
+.todo-form-options { display: flex; flex: 1 1 240px; flex-wrap: wrap; align-items: end; gap: 8px; }
+.todo-form-options label { min-width: 0; color: var(--muted); }
+.todo-form-options label:has(select[hidden]) { display: none; }
+#todoDialog #todoCount { display: flex; flex: 1 1 100%; flex-wrap: wrap; gap: 6px; }
+.todo-count-pill {
+  padding: 3px 9px; border: 1px solid color-mix(in srgb, currentColor 30%, transparent);
+  border-radius: 999px; background: color-mix(in srgb, currentColor 12%, transparent);
+  font-size: .8rem; font-weight: 620; font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+.todo-count-open { color: var(--tool-blue); }
+.todo-count-completed { color: var(--tool-teal); }
+.todo-count-progress { color: var(--tool-violet); }
+#todoDialog.todo-maximized { width: calc(100vw - 24px); max-height: calc(100dvh - 24px); }
+#todoDialog.todo-maximized .todo-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+#todoDialog.todo-maximized .todo-expand { display: none; }
+.todo-view-summary:not([hidden]) { display: flex; flex-wrap: wrap; gap: 12px clamp(18px, 4vw, 48px); margin: 0 0 16px; padding: 0 0 12px; border-bottom: 1px solid var(--line); }
+.todo-view-summary dt { color: var(--muted); font-size: .83rem; }
+.todo-view-summary dd { margin: 0; color: var(--tool-color); font-size: 1.25rem; font-weight: 600; }
+#todoDialog :is(.todo-row, .todo-status-header) { padding-inline: 12px; }
+#todoDialog .todo-row { align-items: center; background: var(--tool-surface); border-color: var(--line); }
+#todoDialog .todo-row.expanded { align-items: start; }
+#todoDialog .todo-row:hover { border-color: color-mix(in srgb, var(--tool-color) 43%, var(--line)); }
+#todoDialog .todo-status-header { font-size: .8rem; font-weight: 600; }
+#todoDialog .todo-status-badge { --todo-tone: var(--muted); color: var(--todo-tone); font-weight: 600;
+  background: color-mix(in srgb, var(--todo-tone) 13%, transparent);
+  border-color: color-mix(in srgb, var(--todo-tone) 28%, transparent); }
+#todoDialog .todo-status-badge[data-status="progress"] { --todo-tone: var(--tool-blue); }
+#todoDialog .todo-status-badge[data-status="validation"] { --todo-tone: var(--label-orange, var(--tool-amber)); }
+#todoDialog .todo-status-badge[data-status="blocked"] { --todo-tone: var(--label-red, var(--tool-pink)); }
+#todoDialog .todo-status-badge[data-status="completed"] { --todo-tone: var(--label-green, var(--tool-teal)); }
+#todoDialog .todo-status-percent { display: flex; align-items: center; gap: 4px; }
+#todoDialog .todo-status-percent progress { appearance: none; flex: 1; min-width: 12px; max-width: 38px; height: 5px; overflow: hidden; border-radius: 8px; }
+#todoDialog .todo-status-percent progress::-webkit-progress-bar { background: color-mix(in srgb, var(--muted) 21%, transparent); }
+#todoDialog .todo-status-percent progress::-webkit-progress-value { background: var(--tool-teal); border-radius: 8px; }
+#todoDialog .todo-actions { flex-wrap: wrap; }
+#todoDialog .todo-task-details { min-width: 0; }
+#todoDialog .todo-dates {
+  display: flex; flex-wrap: wrap; gap: 2px 12px; margin: 4px 0 0 24px;
+  color: var(--muted); font-size: .75rem; line-height: 1.4; font-variant-numeric: tabular-nums;
+}
+#todoDialog .todo-text { color: var(--text); }
+#todoDialog .todo-row.completed .todo-text { color: var(--muted); }
+#todoDependencies { flex-basis: 100%; min-width: 0; }
+#todoDependencies summary, .todo-dependency-status summary { cursor: pointer; }
+#todoDependencies[open] { padding-block-end: 6px; }
+#todoDependencies p { margin-block: 8px; }
+.todo-prerequisite-picker { display: flex; flex-wrap: wrap; gap: 8px; }
+#todoPrerequisitePicker { max-width: 100%; min-width: 0; }
+#todoPrerequisites { margin-block: 8px 0; padding-inline-start: 22px; }
+#todoPrerequisites:empty { display: none; }
+#todoPrerequisites li { overflow-wrap: anywhere; }
+#todoPrerequisites button { margin-inline-start: 8px; }
+.todo-dependency-status { grid-column: 1 / -1; margin: 0 0 0 24px; font-size: .86rem; color: var(--muted); }
+.todo-dependency-status ul { margin: 5px 0; padding-inline-start: 22px; overflow-wrap: anywhere; }
+#todoDependencyConfirm { width: min(520px, 92vw); }
+#todoAffectedLinks { max-height: 40vh; overflow: auto; overflow-wrap: anywhere; padding-inline-start: 1.5em; }
+.reviewed-sharing-dialog { width: min(640px, 94vw); }
+.reviewed-sharing-dialog textarea { width: 100%; resize: vertical; }
+.reviewed-sharing-dialog label[for] { display: block; margin-block: 12px 6px; }
+.reviewed-sharing-dialog label.check { margin-block: 12px; }
+
+#knowledgeDialog :is(.knowledge-card, #knowledgeForm), #libraryDialog .knowledge-card {
+  background: var(--tool-surface); border: 1px solid var(--line); border-radius: 14px;
+}
+#knowledgeDialog .knowledge-card, #libraryDialog .knowledge-card { border-top-color: color-mix(in srgb, var(--tool-violet) 54%, var(--line)); }
+#knowledgeDialog .knowledge-card h3, #libraryDialog .knowledge-card h3 { color: var(--text); }
+#knowledgeDialog .knowledge-card-footer { flex-wrap: wrap; }
+#knowledgeDialog #knowledgeForm { padding: 14px; }
+:is(#todoDialog, #knowledgeDialog) .record-tabs button[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--tool-color) 16%, var(--tool-surface));
+  border-color: color-mix(in srgb, var(--tool-color) 50%, var(--line)); color: var(--text);
+}
+#usageDialog .usage-metric:nth-child(2) { background: linear-gradient(135deg, color-mix(in srgb, var(--tool-violet) 10%, var(--usage-surface)), var(--usage-surface)); }
+#usageDialog .usage-metric:nth-child(3) { background: linear-gradient(135deg, color-mix(in srgb, var(--tool-teal) 10%, var(--usage-surface)), var(--usage-surface)); }
+#usageDialog #usageBudgetSummary progress:not(.usage-budget-reached)::-webkit-progress-value { background: var(--tool-teal); }
+
+#documentFormatter { width: min(890px, calc(100vw - 22px)); }
+#documentFormatter form { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+#documentFormatter form > :is(:first-child, #documentFormatterDiagram, .conversation-action-buttons) { grid-column: 1 / -1; }
+#documentFormatter form > :first-child { max-width: 255px; }
+#documentFormatter textarea { min-height: 175px; background: var(--tool-surface); }
+#documentFormatter #documentFormatterTextResult textarea { border-color: color-mix(in srgb, var(--tool-teal) 40%, var(--line)); }
+#utilitiesDialog {
+  width: min(580px, calc(100vw - 24px));
+  padding: clamp(16px, 4vw, 26px);
+}
+#utilitiesDialog > .dialog-head { margin: 0 0 10px; background: transparent; }
+#utilitiesDialog > .dialog-head .close { background: transparent; }
+#utilitiesDialog > .dialog-head .close:hover { background: color-mix(in srgb, var(--text) 8%, transparent); }
+.utility-tools { display: grid; }
+#utilitiesDialog .utility-tool {
+  --utility-tint: var(--tool-violet);
+  display: grid;
+  grid-template-columns: 38px minmax(0, 1fr);
+  align-items: start;
+  gap: 12px;
+  padding: 15px 4px;
+  min-width: 0;
+  text-align: start;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+}
+#utilitiesDialog #utilityFormatter { grid-template-columns: 38px minmax(0, 1fr) auto; color: var(--text); align-items: center; }
+#utilityFormatter:is(:hover, :focus-visible) .utility-arrow { color: var(--utility-tint); }
+.utility-copy { min-width: 0; display: grid; gap: 4px; }
+.utility-copy :is(h3, strong) { margin: 0; font-size: 1rem; font-weight: 620; }
+.utility-copy small { color: var(--muted); line-height: 1.45; }
+.utility-mark {
+  display: grid; place-items: center;
+  inline-size: 38px; block-size: 38px; border-radius: 12px;
+  color: var(--utility-tint); background: color-mix(in srgb, var(--utility-tint) 12%, transparent);
+  font-size: 1.07rem; font-weight: 650;
+}
+.utility-arrow { color: var(--muted); padding-inline: 4px; font-size: 1.5rem; }
+#utilitiesDialog #utilityCalculator { --utility-tint: var(--tool-amber); }
+#utilitiesDialog #utilityReports { --utility-tint: var(--tool-blue); }
+.utility-report-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-block-start: 4px; }
+.utility-report-status:empty { display: none; }
+#utilitiesDialog .workspace-briefing-settings { --utility-tint: var(--tool-teal); }
+#utilityCalculator form {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; margin-block-start: 4px;
+}
+#utilitiesDialog .utility-action, #utilitiesDialog #utilityCalculator #utilityExpression {
+  min-height: 36px;
+  border: 1px solid color-mix(in srgb, var(--text) 17%, transparent);
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--text) 4%, transparent);
+  color: var(--text);
+}
+#utilitiesDialog .utility-action { padding: 6px 11px; white-space: nowrap; }
+#utilitiesDialog .utility-report-actions .utility-action { white-space: normal; }
+#utilitiesDialog .utility-action:hover { background: color-mix(in srgb, var(--utility-tint) 15%, transparent); }
+#utilityCalculator #utilityExpression { min-width: 0; width: 100%; padding: 6px 9px; }
+#utilityCalculator output { font-weight: 620; overflow-wrap: anywhere; }
+#utilityCalculator output:not(.error) { color: var(--tool-teal); font-size: 1.25rem; }
+.utility-briefing-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 15px; margin-block-start: 5px; }
+.utility-briefing-preferences {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 8px 14px;
+  min-width: 0;
+  margin: 10px 0 0;
+  padding: 8px 10px;
+}
+.utility-briefing-preferences label:not(.utility-preference) { display: grid; gap: 4px; min-width: 0; }
+.utility-briefing-preferences select { max-width: 100%; }
+#utilitiesDialog .utility-preference { display: inline-flex; flex-direction: row; gap: 7px; align-items: center; cursor: pointer; }
+#utilitiesDialog .utility-preference input {
+  appearance: none; display: grid; align-content: center; box-sizing: border-box;
+  width: 32px; height: 18px; padding: 2px; margin: 0; border-radius: 999px;
+  border: 1px solid var(--muted); background: transparent; color: var(--muted); cursor: pointer;
+}
+#utilitiesDialog .utility-preference input::before {
+  content: ""; width: 12px; height: 12px; border-radius: 50%; background: currentColor;
+}
+#utilitiesDialog .utility-preference input:checked { justify-items: end; color: var(--utility-tint); border-color: currentColor; }
+@media (forced-colors: active) {
+  #utilitiesDialog .utility-preference input { appearance: auto; width: auto; }
+  #utilitiesDialog .utility-preference input::before { content: none; }
+}
+@media (max-width: 400px) {
+  .utility-tool { gap: 9px; }
+  #utilityCalculator form { grid-template-columns: minmax(0, 1fr); }
+  #utilityCalculator .utility-action { justify-self: start; }
+}
+@media (max-width: 650px) {
+  #documentFormatter form { grid-template-columns: minmax(0, 1fr); }
+  #todoDialog .todo-status-percent { justify-self: end; }
+  #todoDialog .record-toolbar { justify-content: start; }
+  #todoDialog #todoSearch { flex-basis: 100%; }
+}
+
+#todoDialog #todoTitle { height: 64px; }
+#todoDialog #wikiDigest { padding-block: 11px; }
+.todo-advanced-fields { flex: 1 1 100%; min-width: 0; }
+.todo-advanced-fields summary { width: fit-content; cursor: pointer; color: var(--tool-teal); font-size: .87rem; }
+.todo-advanced-fields .todo-status-fields { margin-top: 8px; align-items: start; }
+.todo-advanced-fields .todo-status-fields textarea { height: 52px; min-height: 52px; }
+#todoDialog #saveTodo { margin-inline-start: auto; }
+#todoDialog .todo-label .todo-kind, #todoDialog .todo-label .todo-priority { flex: 0 0 auto; width: auto; min-width: 0; }
+@media (max-width: 650px) {
+  #todoDialog #todoTitle { flex-basis: 100%; order: -1; }
+  #todoDialog .todo-add > select { flex: 1 1 42%; min-width: 0; max-width: 100%; }
+}
+
+.admin-overview { margin-bottom: 14px; }
+.admin-overview h3, .admin-tool-group h3 { margin: 0 0 8px; font-size: .94rem; font-weight: 630; }
+.admin-overview-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 140px), 1fr)); gap: 9px; }
+.admin-overview-card {
+  display: grid; align-content: start; gap: 5px; min-width: 0; padding: 12px;
+  border: 1px solid color-mix(in srgb, var(--card-tone) 26%, var(--line)); border-radius: 12px;
+  background: linear-gradient(145deg, color-mix(in srgb, var(--card-tone) 10%, var(--bg)), var(--bg) 80%);
+}
+.admin-overview-card[data-tone="teal"] { --card-tone: var(--tool-teal); }
+.admin-overview-card[data-tone="violet"] { --card-tone: var(--tool-violet); }
+.admin-overview-card[data-tone="blue"] { --card-tone: var(--tool-blue); }
+.admin-overview-card[data-tone="amber"] { --card-tone: var(--tool-amber); }
+.admin-card-label { font-size: .84rem; font-weight: 600; }
+.admin-overview-card strong { color: var(--card-tone); font-size: clamp(1.1rem, 2vw, 1.45rem); line-height: 1.16; overflow-wrap: anywhere; }
+.admin-overview-card small { color: var(--muted); font-size: .78rem; line-height: 1.45; }
+#settingsForm .settings-admin-tools:has(.admin-tool-group) { grid-template-columns: repeat(auto-fit, minmax(min(100%, 175px), 1fr)); }
+.admin-tool-group { display: grid; align-content: start; gap: 6px; padding: 11px; border: 1px solid var(--line); border-radius: 12px; }
+.admin-tool-group:not(:has(button:not([hidden]))) { display: none; }
+#settingsForm .admin-tool-group button { min-height: 36px; padding: 7px 10px; font-size: .9rem; }
+
+#favoritesDialog {
+  box-sizing: border-box; padding: 0; overflow: hidden;
+}
+#favoritesDialog[open] { display: flex; flex-direction: column; }
+#favoritesDialog.favorites-maximized {
+  width: calc(100vw - 24px); height: calc(100dvh - 24px); max-height: calc(100dvh - 24px);
+}
+#favoritesDialog > .dialog-head {
+  flex: none; gap: 8px; margin: 0; padding: 10px clamp(12px, 3vw, 24px); border-bottom: 1px solid var(--line);
+}
+#favoritesDialog > .dialog-head .dialog-actions { flex: none; }
+#favoritesEditLock[data-locked="true"] { color: var(--record-locked); }
+#favoritesEditLock[data-locked="false"] { color: var(--record-unlocked); }
+#favoritesDialog .favorites-body {
+  min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 8px clamp(8px, 2.2vw, 20px) 16px;
+}
+#favoriteMessages { display: grid; gap: 3px; }
+#favoriteMessages > .knowledge-card {
+  padding: 8px 12px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+#favoriteMessages > button { justify-self: start; }
+#favoriteMessages .knowledge-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+#favoriteMessages .favorite-detail {
+  margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line);
+  white-space: normal;
+}
+
+:root {
+  --record-locked: var(--label-red, #ff7389);
+  --record-unlocked: var(--label-green, #31dc79);
+}
+:root[data-theme="beige"] {
+  --record-locked: var(--label-red, #bb1230);
+  --record-unlocked: var(--label-green, #006a33);
+}
+.record-head-actions > .record-lock[data-locked="true"],
+#vaultLockStatus { color: var(--record-locked); }
+.record-head-actions > .record-lock[data-locked="false"],
+#vaultDialog:has(#lockVault:not([hidden])) #vaultLockStatus { color: var(--record-unlocked); }
+.record-head-actions > .record-lock[data-locked] {
+  border-color: color-mix(in srgb, currentColor 42%, transparent);
+}
+
+.todo-reminder-preferences:not([hidden]), .todo-reminder-control, .todo-reminder-snooze:not([hidden]) {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+}
+.todo-reminder-preferences { margin-block: 4px 10px; }
+.todo-reminder-control { gap: 5px; }
+.todo-reminder-overdue { color: var(--tool-amber); font-size: .82rem; font-weight: 650; }
+#todoReminderDialog { width: min(520px, calc(100vw - 24px)); }
+#todoReminderDialog header, .todo-reminder-alert > header {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+}
+#todoReminderDialog header h2 { margin: 0; }
+#todoReminderTask { overflow-wrap: anywhere; }
+#todoReminderForm { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 155px), 1fr)); gap: 10px; }
+#todoReminderForm > label, .todo-reminder-field, .todo-reminder-snooze > label:not([hidden]) { display: grid; gap: 4px; min-width: 0; }
+#todoReminderForm :is(input, select) { width: 100%; box-sizing: border-box; }
+#todoReminderForm .dialog-actions { grid-column: 1 / -1; flex-wrap: wrap; }
+.todo-reminder-snooze { margin-top: 14px; }
+.todo-reminder-alert:not([hidden]) {
+  position: fixed;
+  z-index: 120;
+  inset-block-start: 62px;
+  inset-inline-end: 12px;
+  width: min(330px, calc(100vw - 24px));
+  padding: 10px 12px;
+  background: var(--panel, var(--bg));
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  box-shadow: 0 6px 22px #0003;
+}
+.todo-reminder-alert.in-todo:not([hidden]) { position: static; width: auto; margin-bottom: 8px; }
+.todo-reminder-alert ul { margin: 5px 0 0; padding: 0; list-style: none; max-height: min(28dvh, 190px); overflow-y: auto; }
+.todo-reminder-alert li + li { margin-top: 4px; }
+.todo-reminder-alert li button { text-align: start; overflow-wrap: anywhere; width: 100%; }
+#knowledgeDialog > .dialog-head { gap: 8px; }
+#knowledgeDialog #resizeDiary { margin-inline-start: auto; }
+#knowledgeDialog.diary-maximized {
+  width: calc(100vw - 24px);
+  max-width: none;
+  height: calc(100dvh - 24px);
+  overflow: hidden;
+}
+#knowledgeDialog.diary-maximized[open] { display: flex; flex-direction: column; }
+#knowledgeDialog.diary-maximized > .dialog-head { position: static; flex: none; }
+.diary-body { min-height: 0; }
+#knowledgeDialog.diary-maximized .diary-body { flex: 1; overflow: auto; }
+#knowledgeReader:not([hidden]) {
+  display: grid;
+  grid-template-columns: minmax(10rem, 1fr) minmax(0, 2fr);
+  gap: 12px;
+  min-height: 0;
+}
+#diaryRecordList, #diaryRecordDetail { min-width: 0; overflow-wrap: anywhere; }
+.diary-record-row { display: grid; width: 100%; gap: 4px; margin-block-end: 5px; text-align: start; }
+.diary-record-row small { color: var(--muted); }
+.diary-record-row[aria-current] { border-color: var(--tool-color); }
+@media (max-width: 600px) {
+  #knowledgeReader:not([hidden]) { grid-template-columns: minmax(0, 1fr); }
+  #diaryRecordList { max-height: 30dvh; overflow: auto; }
+}

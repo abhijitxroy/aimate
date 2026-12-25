@@ -1,0 +1,113 @@
+:root.vibrant-status-labels {
+  --label-green: #31dc79; --label-blue: #4daeff;
+  --label-red: #ff7389; --label-orange: #ffab36;
+}
+:root.vibrant-status-labels[data-theme="beige"] {
+  --label-green: #006a33; --label-blue: #005ec4;
+  --label-red: #bb1230; --label-orange: #943e00;
+}
+:root button[data-copy-confirmed] { color: var(--label-green, light-dark(#006a33, #31dc79)); }
+:root.vibrant-status-labels .source-chip:is([data-state="passed"], [data-state="connected"]) { --chip-tone: var(--label-green); }
+:root.vibrant-status-labels .source-chip:is([data-state="failed"], [data-state="disconnected"]) { --chip-tone: var(--label-red); }
+:root.vibrant-status-labels .source-chip:is([data-state="partial"], .github-repo-pill[data-state="checking"]) { --chip-tone: var(--label-orange); }
+:root.vibrant-status-labels .source-bar { gap: 2px; }
+:root.vibrant-status-labels .source-chip {
+  gap: 2px; padding: 0 4px; border-radius: 5px;
+  font: 400 11px/14px "AiMate Inter", system-ui, sans-serif;
+}
+:root.vibrant-status-labels .source-chip .connection-dot { width: 5px; height: 5px; }
+:root.vibrant-status-labels .source-chip:is([data-state="passed"], [data-state="failed"], [data-state="partial"], [data-state="connected"], [data-state="disconnected"], .github-repo-pill[data-state="checking"]) {
+  color: var(--chip-tone);
+  border-color: color-mix(in srgb, currentColor 34%, transparent);
+  background: linear-gradient(180deg, color-mix(in srgb, currentColor 18%, transparent),
+    color-mix(in srgb, currentColor 8%, transparent));
+  box-shadow: inset 0 1px color-mix(in srgb, currentColor 18%, transparent);
+}
+:root.vibrant-status-labels .source-chip:is([data-state="passed"], [data-state="failed"], [data-state="partial"], [data-state="connected"], [data-state="disconnected"], .github-repo-pill[data-state="checking"]):hover {
+  border-color: currentColor;
+}
+:root.vibrant-status-labels .source-chip:is([data-state="passed"], [data-state="failed"], [data-state="partial"], [data-state="connected"], [data-state="disconnected"], .github-repo-pill[data-state="checking"]) .connection-dot {
+  background: currentColor;
+}
+:root.vibrant-status-labels .model-info:not(.quality-info) > summary {
+  gap: 3px; padding: 0 5px; border-radius: 6px;
+  font: 400 11px/14px "AiMate Inter", system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+  border-color: color-mix(in srgb, var(--accent) 32%, transparent);
+  background: linear-gradient(180deg,
+    color-mix(in srgb, var(--accent) 17%, var(--panel)),
+    color-mix(in srgb, var(--accent) 5%, var(--panel)));
+  box-shadow: inset 0 1px color-mix(in srgb, var(--accent) 18%, transparent);
+}
+:root.vibrant-status-labels .model-info:not(.quality-info) .model-name { font-size: inherit; }
+:root.vibrant-status-labels .model-info:not(.quality-info) > summary:is(:hover, :focus-visible),
+:root.vibrant-status-labels .model-info[open]:not(.quality-info) > summary {
+  border-color: color-mix(in srgb, var(--accent) 64%, transparent);
+}
+.vibrant-status-labels .body :is(.answer-classification-label, .answer-progress-status, .callout-title) {
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, currentColor 21%, transparent),
+    color-mix(in srgb, currentColor 11%, transparent)
+  );
+  box-shadow: inset 0 1px color-mix(in srgb, currentColor 24%, transparent);
+}
+.vibrant-status-labels .answer-classification .answer-classification-label {
+  border-radius: 999px; padding: 2px 8px; font-size: 12.5px;
+  font-weight: 700; line-height: 1.5; letter-spacing: .1px;
+}
+.vibrant-status-labels .answer-classification.keep .answer-classification-label { color: var(--label-green); }
+.vibrant-status-labels .answer-classification.check .answer-classification-label { color: var(--label-orange); }
+.vibrant-status-labels .answer-classification.remove .answer-classification-label { color: var(--label-red); }
+.vibrant-status-labels .answer-classification.optional .answer-classification-label { color: var(--label-blue); }
+:root.vibrant-status-labels .body.answer-presented .answer-callout { --callout: var(--label-blue); }
+:root.vibrant-status-labels .body.answer-presented .answer-callout.success,
+:root.vibrant-status-labels .body.answer-presented .answer-callout.tip { --callout: var(--label-green); }
+:root.vibrant-status-labels .body.answer-presented .answer-callout.warning { --callout: var(--label-orange); }
+:root.vibrant-status-labels .body.answer-presented .answer-callout.danger { --callout: var(--label-red); }
+.vibrant-status-labels .body.answer-presented .callout-title {
+  width: fit-content; padding: 2px 8px; border-radius: 999px;
+  font-size: 12.5px; font-weight: 700;
+}
+.vibrant-status-labels .body :is(.answer-tone-success,.answer-tone-info,.answer-tone-warning,.answer-tone-danger):not(.answer-progress-status) {
+  font-weight: 600;
+}
+.vibrant-status-labels .answer-tone-success,
+.vibrant-status-labels .quality-score:is([data-band="high"],[data-band="good"]) { color: var(--label-green); }
+.vibrant-status-labels .answer-tone-info,
+.vibrant-status-labels .quality-score[data-band="unknown"] { color: var(--label-blue); }
+.vibrant-status-labels .answer-tone-warning,
+.vibrant-status-labels .quality-score[data-band="partial"] { color: var(--label-orange); }
+.vibrant-status-labels .answer-tone-danger,
+.vibrant-status-labels .quality-score[data-band="low"] { color: var(--label-red); }
+:root.vibrant-status-labels .quality-info.model-info > summary,
+:root.vibrant-status-labels .quality-info.model-info > summary:hover,
+:root.vibrant-status-labels .quality-info.model-info[open] > summary {
+  display: flex; flex-wrap: wrap; gap: 5px;
+  border: 0; padding: 0; background: transparent;
+}
+.vibrant-status-labels .quality-info :is(.quality-confidence, .quality-score) {
+  display: inline-flex; align-items: center; white-space: nowrap;
+  margin: 0; border-radius: 999px; padding: 2px 7px;
+  font-size: 11px; line-height: 1.4; font-weight: 650;
+  border: 1px solid color-mix(in srgb, currentColor 31%, transparent);
+  background: linear-gradient(180deg,
+    color-mix(in srgb, currentColor 20%, transparent),
+    color-mix(in srgb, currentColor 8%, transparent));
+  box-shadow: inset 0 1px color-mix(in srgb, currentColor 22%, transparent);
+}
+.vibrant-status-labels .quality-info > summary:is(:hover, :focus-visible) :is(.quality-confidence, .quality-score) {
+  border-color: color-mix(in srgb, currentColor 58%, transparent);
+}
+.vibrant-status-labels .quality-info[data-confidence="high"] > summary { color: var(--label-green); }
+.vibrant-status-labels .quality-info[data-confidence="medium"] > summary { color: var(--label-orange); }
+.vibrant-status-labels .quality-info[data-confidence="low"] > summary { color: var(--label-red); }
+.vibrant-status-labels .quality-info[data-confidence="unknown"] > summary { color: var(--label-blue); }
+@media print {
+  .vibrant-status-labels .body :is(.answer-classification-label, .answer-progress-status, .callout-title),
+  .vibrant-status-labels .quality-info :is(.quality-confidence, .quality-score) {
+    color: #000 !important; background: transparent !important;
+    box-shadow: none;
+  }
+}

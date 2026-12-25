@@ -1,0 +1,84 @@
+.ai-connection-layout .ai-connection-context { margin: 7px 0 16px; }
+.ai-connection-layout .ai-account-row { display: grid; grid-template-columns: minmax(0,1fr) auto auto; gap: 8px; align-items: end; margin: 0; }
+.ai-connection-layout .ai-account-row label { min-width: 0; }
+.ai-connection-layout .ai-account-row button { min-height: 40px; white-space: nowrap; }
+.ai-connection-layout #chatgptStatus { margin: 9px 0; }
+.ai-connection-layout .ai-plan-details { margin: 0 0 14px; }
+.ai-connection-layout .ai-plan-details > summary { font-size: 11px; color: var(--muted); cursor: pointer; }
+.ai-connection-layout .ai-plan-details p { margin: 8px 0 0; }
+
+@supports (appearance: base-select) and selector(::picker(select)) {
+  .ai-connection-layout select[name="ai.provider"],
+  .ai-connection-layout select[name="ai.provider"]::picker(select) {
+    appearance: base-select;
+  }
+  .ai-connection-layout select[name="ai.provider"] {
+    min-height: 44px;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 12px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .ai-connection-layout select[name="ai.provider"]:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+  .ai-connection-layout select[name="ai.provider"]::picker-icon { color: var(--muted); }
+  .ai-connection-layout select[name="ai.provider"]:open::picker-icon {
+    color: var(--accent);
+    rotate: 180deg;
+  }
+  .ai-connection-layout select[name="ai.provider"]::picker(select) {
+    min-inline-size: anchor-size(width);
+    max-inline-size: calc(100vw - 24px);
+    max-block-size: min(27rem, 52dvh);
+    margin: 6px 0;
+    padding: 6px;
+    overflow: auto;
+    overscroll-behavior: contain;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: var(--bg);
+    color: var(--text);
+    box-shadow: 0 12px 28px #0005;
+  }
+  .ai-connection-layout select[name="ai.provider"] optgroup {
+    padding: 4px;
+    color: var(--muted);
+    font-size: .82rem;
+    font-weight: 600;
+  }
+  .ai-connection-layout select[name="ai.provider"] optgroup + optgroup {
+    border-block-start: 1px solid var(--line);
+  }
+  .ai-connection-layout select[name="ai.provider"] option {
+    min-height: 38px;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 9px;
+    border-radius: 7px;
+    color: var(--text);
+    font-size: .94rem;
+    font-weight: 500;
+    cursor: pointer;
+  }
+  .ai-connection-layout select[name="ai.provider"] option:checked {
+    background: color-mix(in srgb, var(--accent) 18%, var(--bg));
+    font-weight: 650;
+  }
+  .ai-connection-layout select[name="ai.provider"] option:is(:hover, :focus-visible) {
+    background: color-mix(in srgb, var(--accent) 26%, var(--bg));
+  }
+  .ai-connection-layout select[name="ai.provider"] option::checkmark {
+    order: 1;
+    margin-inline-start: auto;
+    color: var(--accent);
+  }
+}
+
+@media (max-width: 600px) {
+  .ai-connection-layout .ai-account-row { grid-template-columns: minmax(0,1fr) minmax(0,1fr); }
+  .ai-connection-layout .ai-account-row label { grid-column: 1 / -1; }
+  .ai-connection-layout .ai-account-row button { min-width: 0; padding: 9px 6px; font-size: 11px; }
+}

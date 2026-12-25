@@ -1,0 +1,38 @@
+.body .answer-command-result {
+  margin: 1rem 0 1.65rem;
+  padding: clamp(12px, 2.4vw, 18px);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--text) 2%, transparent);
+  overflow-wrap: anywhere;
+}
+.body .answer-command-result > header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px 16px;
+  margin-bottom: .65em;
+}
+.body .answer-command-result h4 { margin: 0; font-size: 1em; font-weight: 700; }
+.body .answer-command-result :is(p, ul, ol) { margin-block: .5em; }
+.body .answer-command-result > :last-child { margin-bottom: 0; }
+.body .answer-command-result :not(pre) > code { white-space: break-spaces; }
+.body .answer-code.answer-shell-code {
+  margin-block: 1rem 1.65rem;
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--bg) 88%, var(--text));
+}
+.body .answer-shell-code .code-toolbar {
+  padding: 9px 14px 4px;
+  background: transparent;
+  color: var(--text);
+  font-size: .78em;
+  font-weight: 650;
+  letter-spacing: 0;
+}
+.body .answer-shell-code .code-toolbar button { font-size: inherit; }
+.body .answer-shell-code .code-toolbar button:hover {
+  background: color-mix(in srgb, var(--text) 10%, transparent);
+}
+.body .answer-shell-code pre { padding-top: 8px; }

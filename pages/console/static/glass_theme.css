@@ -1,0 +1,161 @@
+/* Glass surfaces follow the selected palette. The Glass theme uses a neutral palette. */
+.theme-preview.glass {
+  background: radial-gradient(ellipse at 85% 10%, #757575, transparent 70%),
+    linear-gradient(145deg, #414141, #151515);
+  border-color: #ffffff36;
+}
+.theme-preview.glass :is(i, b) {
+  background: linear-gradient(150deg, #ffffff45, #ffffff08);
+  border: 1px solid #ffffff54;
+  box-shadow: inset 0 1px #ffffff6b, 0 5px 11px #0006;
+}
+.theme-preview.glass b { border-radius: 9px; }
+@media (min-width: 630px) {
+  .theme-options:has([data-theme-choice="glass"]) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+
+#glassTransparencySettings {
+  margin-block: 12px 0;
+  padding: 10px 13px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+}
+#glassTransparencySettings label { display: flex; flex-direction: row; justify-content: space-between; gap: 8px; margin: 0; color: var(--text); }
+#glassTransparencySettings .glass-toggle { align-items: center; margin-block-end: 10px; font-weight: 600; cursor: pointer; }
+.glass-switch { position: relative; flex: 0 0 40px; block-size: 28px; }
+#glassEnabled { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: inherit; }
+.glass-switch-track {
+  position: absolute;
+  inset: 3px 0;
+  border: 1px solid color-mix(in srgb, var(--muted) 65%, transparent);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--text) 8%, var(--bg));
+  pointer-events: none;
+  transition: background-color 160ms ease, border-color 160ms ease;
+}
+.glass-switch-track::before {
+  content: "";
+  position: absolute;
+  inset-block-start: 3px;
+  inset-inline-start: 3px;
+  inline-size: 14px;
+  block-size: 14px;
+  border-radius: 50%;
+  background: var(--muted);
+  transition: inset-inline-start 160ms ease, background-color 160ms ease;
+}
+#glassEnabled:checked + .glass-switch-track { background: var(--accent); border-color: var(--accent); }
+#glassEnabled:checked + .glass-switch-track::before { inset-inline-start: calc(100% - 17px); background: var(--bg); }
+#glassEnabled:focus-visible + .glass-switch-track { outline: 2px solid var(--accent); outline-offset: 3px; }
+#glassTransparencySettings .glass-toggle:has(:disabled) { cursor: default; }
+#glassEnabled:disabled + .glass-switch-track { opacity: .55; }
+@media (prefers-reduced-motion: reduce) {
+  .glass-switch-track, .glass-switch-track::before { transition: none; }
+}
+@media (forced-colors: active) {
+  .glass-switch-track { forced-color-adjust: none; background: Canvas; border-color: GrayText; }
+  .glass-switch-track::before { background: GrayText; }
+  #glassEnabled:checked + .glass-switch-track { background: Highlight; border-color: Highlight; }
+  #glassEnabled:checked + .glass-switch-track::before { background: HighlightText; }
+}
+#glassTransparencySettings output { color: var(--muted); font-variant-numeric: tabular-nums; }
+#glassTransparency { width: 100%; padding: 0; margin-block: 6px 0; accent-color: var(--accent); }
+#glassTransparencySettings p { margin: 4px 0 0; }
+
+:root:is([data-glass-surfaces], [data-theme="glass"]) {
+  --glass-amount: var(--glass-preference, 75%);
+  --glass-blur: var(--glass-preference-blur, 12px);
+  --glass-filter: blur(var(--glass-blur));
+  --glass-backdrop-filter: blur(calc(var(--glass-blur) / 4));
+  --glass-pane: color-mix(in srgb, var(--panel), transparent calc(var(--glass-amount) * .55));
+  --glass-sidebar: color-mix(in srgb, var(--bg), transparent calc(var(--glass-amount) * .65));
+  --glass-control: color-mix(in srgb, var(--panel), transparent calc(var(--glass-amount) * .38));
+  --glass-rim: color-mix(in srgb, var(--line), var(--text) calc(var(--glass-amount) * .16));
+  --glass-glint: color-mix(in srgb, transparent, #ffffff26 var(--glass-amount));
+  --glass-sheen: linear-gradient(155deg, var(--glass-glint), transparent 55%);
+  --glass-shadow: inset 0 1px 0 var(--glass-glint), inset 0 -1px 0 #ffffff0a, 0 14px 42px #0005;
+}
+:root[data-glass-solid] {
+  --glass-amount: 0%;
+  --glass-filter: none;
+  --glass-backdrop-filter: none;
+}
+:root[data-theme="glass"] {
+  color-scheme: dark;
+  --glass-pane: color-mix(in srgb, var(--panel), #1e1e1e4d var(--glass-amount));
+  --glass-sidebar: color-mix(in srgb, #202020, #1111114a var(--glass-amount));
+  --glass-field: color-mix(in srgb, #202020, #15151540 var(--glass-amount));
+  --glass-control: color-mix(in srgb, #313131, #ffffff15 var(--glass-amount));
+  --glass-rim: color-mix(in srgb, #535353, #ffffff40 var(--glass-amount));
+  --glass-glint: color-mix(in srgb, transparent, #ffffff1f var(--glass-amount));
+}
+:root[data-theme="glass"] body {
+  background: radial-gradient(ellipse at 4% 12%, #363636, transparent 57%),
+    radial-gradient(ellipse at 99% 91%, #3b3b3b, transparent 48%),
+    linear-gradient(144deg, transparent 34%, #ffffff0d 55%, transparent 68%), var(--bg);
+}
+:root:is([data-glass-surfaces], [data-theme="glass"]) .sidebar {
+  background: var(--glass-sheen), var(--glass-sidebar);
+  backdrop-filter: var(--glass-filter);
+  border-color: var(--glass-rim);
+  box-shadow: inset -1px 0 var(--glass-glint);
+}
+:root:is([data-glass-surfaces], [data-theme="glass"]) main > header { background: linear-gradient(180deg, var(--glass-sidebar), transparent); }
+:root[data-theme="glass"] :is(.sidebar-tools > button, .archive-view, .history-search-button) { background: transparent; }
+:root[data-theme="glass"] :is(.sidebar-tools > button:hover, .sidebar nav button.active, .conversation-row.active, .conversation-row:hover) {
+  background: var(--glass-control);
+}
+:root:is([data-glass-surfaces], [data-theme="glass"]) :is(.chat-menu > div, .conversation-context, .model-details, .login-card, dialog, #usageDialog, #settingsDialog, #todoDialog, #knowledgeDialog, #libraryDialog, #accessDialog, #documentFormatter, #utilitiesDialog, #chatForm.composer) {
+  background: var(--glass-sheen), var(--glass-pane);
+  border-color: var(--glass-rim);
+  box-shadow: var(--glass-shadow);
+  backdrop-filter: var(--glass-filter);
+}
+:root:is([data-glass-surfaces], [data-theme="glass"]) dialog::backdrop {
+  background: color-mix(in srgb, #0009, #0004 var(--glass-amount));
+  backdrop-filter: var(--glass-backdrop-filter);
+}
+:root[data-theme="glass"] #chatForm.composer:focus-within { border-color: #848484; }
+:root:is([data-glass-surfaces], [data-theme="glass"]) .user .body {
+  background: var(--glass-sheen), var(--glass-control);
+  box-shadow: inset 0 0 0 1px var(--glass-rim);
+}
+:root[data-theme="glass"] :is(.assistant .body, .message-label) { color: var(--text); }
+:root[data-theme="glass"] :is(input:not([type="checkbox"], [type="radio"], [type="file"], [type="range"]), textarea, select, #chatForm #modelMode) {
+  background-color: var(--glass-field);
+  border-color: var(--line);
+}
+:root[data-theme="glass"] :is(.composer textarea, .composer .cm-editor, .composer .cm-content) { background: transparent; }
+:root[data-theme="glass"] :is(input, textarea)::placeholder { color: var(--muted); opacity: 1; }
+/* Keep controls and content surfaces neutral. Status and syntax colors remain semantic. */
+:root[data-theme="glass"] :where(button) { background-color: var(--glass-control); }
+:root[data-theme="glass"] :where(button:hover) { background-color: #454545; }
+:root[data-theme="glass"] :is(.conversation-row, .conversation-group > summary:hover, .body .answer-code, .body .code-toolbar) {
+  background: var(--glass-control);
+  border-color: var(--line);
+}
+:root[data-theme="glass"] :is(.body .answer-code pre, .body pre code) { background: transparent; }
+:root[data-theme="glass"] #send.primary[type="submit"] {
+  background: var(--glass-sheen), var(--glass-control);
+  border-color: var(--glass-rim);
+  color: #f7f7f7;
+  box-shadow: inset 0 1px var(--glass-glint), 0 3px 10px #0005;
+}
+:root[data-theme="glass"] #send.primary[type="submit"]::before { background: linear-gradient(145deg, #ffffff55, #ffffff12); }
+:root[data-theme="glass"] #send.primary[type="submit"]:enabled:hover .ask-icon { filter: none; }
+:root[data-theme="glass"] :is(.source-chip, .theme-option, .record-tabs, .attachment-card, .suggestions button, .settings-tabs button, .knowledge-card, .help-cards article, .usage-metric, .admin-overview-card) {
+  background: var(--glass-sheen), var(--glass-control);
+  border-color: var(--line);
+}
+:root[data-theme="glass"] :is(.theme-option[aria-pressed="true"], .settings-tabs [aria-selected="true"]) {
+  border-color: var(--accent);
+  color: var(--text);
+}
+:root[data-theme="glass"] :is(.source-chip:hover, .theme-option:hover, .suggestions button:hover) { background: #454545; }
+:root[data-theme="glass"] :is(.primary:not(#send), .settings-tab-primary) {
+  background: linear-gradient(145deg, #eeeeee, #c7c7c7);
+  border-color: #e0e0e0;
+  color: #181818;
+}
+:root[data-theme="glass"] .primary:not(#send):hover { background: #fff; }
+:root[data-theme="glass"] #openAppearance .sidebar-icon { color: var(--accent); }

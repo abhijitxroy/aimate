@@ -1,0 +1,159 @@
+/* Shared navigation and the Wiki connection panel. */
+#settingsDialog .settings-header {
+  background: linear-gradient(155deg, color-mix(in srgb, var(--panel) 85%, var(--bg)), var(--bg));
+  padding-block: 18px 14px;
+}
+
+#settingsDialog .settings-tabs {
+  padding: 4px;
+  gap: 3px;
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  background: color-mix(in srgb, var(--bg) 65%, transparent);
+}
+
+#settingsDialog .settings-tabs button {
+  border: 1px solid transparent;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 550;
+}
+
+#settingsDialog .settings-tabs button:hover {
+  color: var(--text);
+  background: color-mix(in srgb, var(--text) 7%, transparent);
+}
+
+#settingsDialog .settings-tabs button[aria-selected="true"] {
+  color: var(--text);
+  background: color-mix(in srgb, var(--accent) 15%, var(--panel));
+  border-color: color-mix(in srgb, var(--accent) 40%, transparent);
+  box-shadow: inset 0 1px color-mix(in srgb, var(--text) 9%, transparent);
+}
+
+#settingsForm > #settings-organization-wiki {
+  padding: clamp(16px, 4vw, 26px);
+  border-radius: 17px;
+  background: color-mix(in srgb, var(--bg) 38%, var(--panel));
+}
+
+.wiki-connection-legend {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.wiki-connection-heading,
+#settings-organization-wiki .test-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.wiki-connection-heading { margin-bottom: 21px; }
+.wiki-connection-heading h3 { margin: 0; font-size: 18px; font-weight: 620; }
+
+.wiki-connection-heading .connection-summary {
+  width: fit-content;
+  margin: 0;
+  padding: 5px 10px;
+  border-radius: 100px;
+  border: 1px solid color-mix(in srgb, var(--signal) 27%, transparent);
+  background: color-mix(in srgb, var(--signal) 10%, var(--bg));
+  font-weight: 600;
+}
+.wiki-connection-heading .connection-summary .connection-dot { display: none; }
+
+.wiki-connection-fields,
+#wikiAdvanced {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 14px;
+}
+
+#settings-organization-wiki .hint { margin: 7px 0 0; line-height: 1.55; }
+#wikiAdvanced { margin-top: 16px; }
+#wikiAdvanced > .hint { grid-column: 1 / -1; margin-top: 0; }
+
+#settings-organization-wiki :is(input[type="password"], input[type="url"], select, textarea) {
+  min-height: 42px;
+  font-size: 14px;
+}
+
+#settings-organization-wiki .test-row button {
+  min-height: 40px;
+  padding-inline: 16px;
+  margin-inline-start: auto;
+  font-size: 13px;
+}
+
+.wiki-token-management > summary { cursor: pointer; color: var(--muted); font-size: 13px; }
+.wiki-token-management[open] > summary { margin-bottom: 8px; color: var(--text); }
+
+#settings-organization-wiki .connection-result {
+  margin-top: 16px;
+  padding: 11px 13px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--bg) 70%, transparent);
+}
+#settings-organization-wiki .connection-result > p { margin: 0; color: var(--text); font-size: 13px; }
+#settings-organization-wiki .connection-details { margin-top: 6px; }
+
+@media (max-width: 600px) {
+  .wiki-connection-fields,
+  #wikiAdvanced { grid-template-columns: minmax(0, 1fr); }
+  .wiki-connection-heading { margin-bottom: 16px; }
+}
+.header-controls #tokenExpiryBadge {
+  color: #ffd364;
+  background: #523912;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  padding: 4px 9px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+#tokenExpiryBadge[hidden] { display: none; }
+:root[data-theme="beige"] #tokenExpiryBadge {
+  color: #684000;
+  background: #ffdf79;
+}
+@media (prefers-reduced-motion: no-preference) {
+  #tokenExpiryBadge:not([hidden]) { animation: token-expiry-pulse 1.35s ease-in-out 3; }
+}
+@keyframes token-expiry-pulse {
+  50% { box-shadow: 0 0 0 3px color-mix(in srgb, currentColor 35%, transparent); }
+}
+.saved-token-action {
+  --token-danger: light-dark(#a91e36, #ff8298);
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  width: fit-content;
+  max-width: 100%;
+  padding: 5px 6px 5px 11px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.saved-token-action[hidden] { display: none; }
+.saved-token-state { font-size: 12px; color: var(--muted); }
+#settingsDialog .saved-token-action button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--token-danger);
+  background: transparent;
+}
+.saved-token-action svg { width: 14px; height: 14px; }
+.saved-token-action[data-pending] { border-color: var(--token-danger); }
+.saved-token-action[data-pending] svg { display: none; }

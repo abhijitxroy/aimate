@@ -1,0 +1,119 @@
+.header-controls:has(.weekly-usage-badge:not([hidden])) {
+  position: relative;
+  margin-block-end: 20px;
+}
+.header-controls .weekly-usage-badge {
+  position: absolute; inset: calc(100% + 3px) 0 auto auto;
+  padding: 2px 5px; border: 0; border-radius: 5px;
+  background: transparent; color: var(--muted);
+  font-size: 11px; text-decoration: none; white-space: nowrap;
+}
+.header-controls .weekly-usage-badge:is(:hover, :focus-visible) {
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+  color: var(--text);
+}
+.weekly-usage-spend[data-band="low"] { color: #41ec91; }
+.weekly-usage-spend[data-band="medium"] { color: #ffab47; }
+.weekly-usage-spend[data-band="high"] { color: #ff7282; }
+.weekly-usage-limit { color: #50b4ff; }
+:root[data-theme="beige"] .weekly-usage-spend[data-band="low"] { color: #08763e; }
+:root[data-theme="beige"] .weekly-usage-spend[data-band="medium"] { color: #a44900; }
+:root[data-theme="beige"] .weekly-usage-spend[data-band="high"] { color: #be203f; }
+:root[data-theme="beige"] .weekly-usage-limit { color: #005fbe; }
+#usageDialog {
+  --usage-surface: color-mix(in srgb, var(--panel) 52%, var(--bg));
+  --usage-raised: color-mix(in srgb, var(--accent) 7%, var(--usage-surface));
+  --usage-gap: 14px;
+  width: min(920px, calc(100vw - 32px));
+  max-width: none;
+  max-height: min(90vh, 90dvh);
+  padding: 0;
+  overflow: hidden;
+  background: var(--bg);
+  font-size: .95rem;
+}
+#usageDialog[open] { display: flex; flex-direction: column; }
+#usageDialog.usage-maximized { width: calc(100vw - 32px); height: calc(100dvh - 32px); max-height: none; }
+#usageDialog :is(h2, h3, p, label) { margin: 0; }
+#usageDialog :is(h3, summary) { font-size: 1rem; font-weight: 600; }
+.usage-header {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  flex: none; padding: 20px clamp(14px, 3vw, 28px); border-bottom: 1px solid var(--line);
+  background: linear-gradient(120deg, var(--usage-raised), var(--bg) 80%);
+}
+#usageDialog h2 { font-weight: 650; font-size: clamp(1.28rem, 2vw, 1.65rem); letter-spacing: -.035em; }
+.usage-header p, .usage-help, .usage-empty { color: var(--muted); line-height: 1.5; font-size: .85rem; }
+#usageDialog .usage-header p { margin-top: 3px; }
+.usage-header-actions { display: flex; align-items: center; gap: 8px; }
+#usageDialog button:not(.usage-bar, .usage-model-link), #usageDialog select {
+  min-height: 36px; padding: 6px 10px; font-size: .88rem; border-radius: 9px;
+}
+#usageDialog button:disabled { cursor: default; }
+#toggleUsageView { display: inline-flex; gap: 7px; align-items: center; white-space: nowrap; }
+#toggleUsageView svg { flex: none; }
+#usageDialog .close { width: 36px; font-size: 1.35rem; line-height: 1; }
+.usage-body { min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 16px clamp(14px, 3vw, 28px) 24px; }
+.usage-toolbar, .usage-section-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.usage-toolbar { justify-content: flex-end; margin-bottom: var(--usage-gap); }
+.usage-toolbar label { color: var(--muted); font-size: .88rem; }
+#usageDialog :is(.usage-toolbar, .usage-section-head) select { width: auto; max-width: 100%; }
+.usage-feedback p:not([hidden]) { padding: 10px 0; }
+#usageData, #usageDetails, .usage-settings { display: grid; gap: var(--usage-gap); }
+.usage-metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--usage-gap); }
+.usage-metric, .usage-surface {
+  min-width: 0; padding: clamp(12px, 2vw, 18px); border: 1px solid var(--line); border-radius: 15px;
+  background: var(--usage-surface);
+}
+.usage-metric { display: grid; align-content: start; gap: 5px; }
+.usage-metric:first-child { background: linear-gradient(135deg, var(--usage-raised), var(--usage-surface)); }
+.usage-metric-label { color: var(--text); font-size: .9rem; font-weight: 600; }
+.usage-metric strong, .usage-budget-value { font-size: clamp(1.4rem, 2.8vw, 2.03rem); font-weight: 650; line-height: 1.2; letter-spacing: -.035em; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.usage-overview { display: grid; grid-template-columns: minmax(0, 2.2fr) minmax(195px, 1fr); gap: var(--usage-gap); }
+#usageBudgetSummary { display: grid; gap: 7px; margin: 12px 0; }
+#usageBudgetSummary progress { display: block; width: 100%; height: 7px; border: 0; border-radius: 8px; overflow: hidden; accent-color: var(--accent); }
+#usageBudgetSummary progress::-webkit-progress-bar { background: color-mix(in srgb, var(--muted) 20%, transparent); }
+#usageBudgetSummary progress::-webkit-progress-value { background: var(--accent); border-radius: 8px; }
+#usageBudgetSummary progress.usage-budget-reached::-webkit-progress-value { background: var(--warning, #f0a140); }
+.usage-budget-warning { color: var(--warning, var(--text)); font-size: .85rem; }
+#usageChart { margin-top: 14px; }
+.usage-chart-readout { color: var(--text); font-size: .85rem; min-height: 1.5em; }
+.usage-bars {
+  display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: clamp(2px, .6vw, 6px);
+  height: 102px; margin-top: 7px; border-bottom: 1px solid var(--line);
+  background: repeating-linear-gradient(to top, transparent 0 calc(25% - 1px), var(--line) calc(25% - 1px) 25%);
+}
+#usageDialog .usage-bar { display: flex; align-items: flex-end; padding: 0; min-width: 0; height: 100%; border: 0; border-radius: 5px 5px 0 0; background: transparent; }
+.usage-bar span { display: block; width: 100%; border-radius: 5px 5px 0 0; background: color-mix(in srgb, var(--accent) 72%, var(--usage-surface)); }
+.usage-bar span.usage-zero-bar { background: color-mix(in srgb, var(--muted) 40%, transparent); }
+.usage-bar.usage-bar-selected span { background: var(--accent); }
+#usageDialog .usage-bar:focus-visible { outline-offset: 1px; }
+.usage-chart-axis { display: flex; justify-content: space-between; margin-top: 6px; color: var(--muted); font-size: .8rem; }
+.usage-chart-empty { display: grid; place-items: center; min-height: 133px; text-align: center; }
+.usage-detail-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--usage-gap); align-items: start; }
+#usageDetails :is(.usage-help, .usage-empty, .usage-scroll-table, .usage-daily-tools) { margin-top: 8px; }
+.usage-scroll-table { overflow-x: auto; }
+.usage-scroll-table table { width: 100%; border-collapse: collapse; font-size: .86rem; font-variant-numeric: tabular-nums; }
+.usage-scroll-table :is(th, td) { padding: 9px 8px; border-bottom: 1px solid var(--line); text-align: left; }
+.usage-scroll-table th { color: var(--muted); font-weight: 600; white-space: nowrap; }
+.usage-scroll-table td:first-child { overflow-wrap: anywhere; }
+:is(#usageModels, #usageDaily) :is(td, th):not(:first-child), #usageCalls :is(td, th):last-child, #usageInvoices :is(td, th):not(:first-child) { text-align: right; white-space: nowrap; }
+.usage-scroll-table tbody tr:last-child td { border-bottom: 0; }
+#usageDialog .usage-model-link { padding: 4px 0; text-align: left; border: 0; background: transparent; color: var(--accent); overflow-wrap: anywhere; }
+#usageDialog .usage-model-link:hover { text-decoration: underline; }
+.usage-surface summary, .usage-coverage summary { cursor: pointer; }
+.usage-settings form { display: grid; gap: 12px; margin-top: 12px; }
+.usage-settings form button { justify-self: start; }
+.usage-form-status:not(.error) { color: var(--success, var(--text)); }
+.usage-coverage { padding: 6px 0; }
+@media (max-width: 660px) {
+  #usageDialog { --usage-gap: 10px; }
+  #usageDialog.usage-maximized { width: calc(100vw - 12px); height: calc(100dvh - 12px); }
+  .usage-overview, .usage-detail-grid { grid-template-columns: minmax(0, 1fr); }
+  .usage-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .usage-metric:first-child { grid-column: 1 / -1; }
+}
+@media (max-width: 440px) {
+  #usageDialog { width: calc(100vw - 16px); }
+  #usageDialog .usage-header { padding-block: 12px; }
+  #toggleUsageView span { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+}

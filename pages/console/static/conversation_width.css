@@ -1,0 +1,45 @@
+/* Wide builds on the browser's selected type size and scopes the scale to the conversation. */
+html[data-chat-width="wide"] {
+  --chat-type-step: 2px;
+  --aimate-chat-text-size: calc(var(--aimate-text-size, 14px) + var(--chat-type-step));
+}
+html[data-chat-width="wide"] #messages,
+html[data-chat-width="wide"] .composer-wrap {
+  padding-left: max(28px, calc((100% - 1440px) / 2));
+  padding-right: max(28px, calc((100% - 1440px) / 2));
+}
+html[data-chat-width="wide"] #chatTitle { font-size: calc(19px + var(--chat-type-step)); }
+html[data-chat-width="wide"] :is(#chatLocation, #messages .who, .composer-wrap .footnote) {
+  font-size: calc(10px + var(--chat-type-step));
+}
+html[data-chat-width="wide"] #messages :is(.message-action, .evidence, .tool-list, .code-toolbar, .code-toolbar button) {
+  font-size: calc(11px + var(--chat-type-step));
+}
+html[data-chat-width="wide"] #messages .message-time { font-size: calc(9px + var(--chat-type-step)); }
+html[data-chat-width="wide"] #messages > .message { margin-bottom: 32px; }
+html[data-chat-width="wide"] #messages .body :is(p, ul, ol) { margin-bottom: 1em; }
+html[data-chat-width="wide"] #messages .body > :last-child,
+html[data-chat-width="wide"] #messages .body li > p:last-child { margin-bottom: 0; }
+html[data-chat-width="wide"] #chatForm :is(#modelMode, #analysisStyle, .composer-format-tools button) {
+  font-size: calc(12px + var(--chat-type-step));
+}
+html[data-chat-width="wide"] #chatForm #send {
+  font-size: var(--aimate-chat-text-size);
+}
+.chat-width-options {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px; border: 0; padding: 0; margin: 10px 0 20px; min-width: 0;
+}
+.chat-width-options legend { padding: 0 0 9px; font-size: 13px; font-weight: 600; }
+.chat-width-options button { min-width: 0; display: grid; gap: 4px; text-align: left; }
+.chat-width-options button[aria-pressed="true"] {
+  border-color: var(--accent); color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 10%, var(--panel));
+}
+.chat-width-options small { color: var(--muted); font-size: 11px; font-weight: 400; }
+.chat-width-options[hidden] { display: none; }
+@media (max-width: 650px) {
+  html[data-chat-width="wide"] { --chat-type-step: 1px; }
+  html[data-chat-width="wide"] #messages,
+  html[data-chat-width="wide"] .composer-wrap { padding-left: 18px; padding-right: 18px; }
+}

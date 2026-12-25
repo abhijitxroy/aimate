@@ -1,0 +1,849 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>AiMate</title>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'none'; media-src 'self' data: blob:; frame-src blob:; base-uri 'none'; form-action 'none'">
+  <script src="./pages/config.js"></script>
+  <script src="./pages/console/demo.js"></script>
+  <script src="./pages/console/static/theme_catalog.js?v=matte-and-imported"></script>
+  <script src="./pages/console/static/theme.js?v=matte-and-imported"></script>
+  <script src="./pages/console/static/conversation_width.js"></script>
+  <script src="./pages/console/static/font_preferences.js"></script>
+  <link rel="icon" href="./pages/console/static/favicon.svg?v=am2" type="image/svg+xml">
+  <link rel="stylesheet" href="./pages/console/static/style.css?v=readable-composer-preview">
+  <link rel="stylesheet" href="./pages/console/static/typography.css">
+  <link rel="stylesheet" href="./pages/console/static/performance.css">
+  <link rel="stylesheet" href="./pages/console/static/local_ai.css">
+  <link rel="stylesheet" href="./pages/console/static/theme.css?v=black-gold">
+  <link rel="stylesheet" href="./pages/console/static/system_monitor.css?v=borderless-monitor">
+  <link rel="stylesheet" href="./pages/console/static/adoption_dashboard.css">
+  <link rel="stylesheet" href="./pages/console/static/usage_panel.css?v=weekly-budget-colors">
+  <link rel="stylesheet" href="./pages/console/static/connection_settings.css?v=saved-token-actions">
+  <link rel="stylesheet" href="./pages/console/static/github_repo_pills.css?v=shared-connection-pills">
+  <link rel="stylesheet" href="./pages/console/static/chat_followups.css">
+  <link rel="stylesheet" href="./pages/console/static/syntax.css">
+  <link rel="stylesheet" href="./pages/console/static/message_navigation.css">
+  <link rel="stylesheet" href="./pages/console/static/ai_connection_ui.css?v=provider-picker">
+  <link rel="stylesheet" href="./pages/console/static/pure_black_glass.css?v=matte-graphite">
+  <link rel="stylesheet" href="./pages/console/static/visual_diagnostics.css">
+  <link rel="stylesheet" href="./pages/console/static/composer_expand.css?v=transparent-seam">
+  <link rel="stylesheet" href="./pages/console/static/composer_glow.css">
+  <link rel="stylesheet" href="./pages/console/static/activity_flow.css?v=live-disclosure">
+  <link rel="stylesheet" href="./pages/console/static/transparent_chat_rows.css?v=regular-chat-names">
+  <link rel="stylesheet" href="./pages/console/static/chat_completion.css?v=running-chime">
+  <link rel="stylesheet" href="./pages/console/static/chat_drag.css">
+  <link rel="stylesheet" href="./pages/console/static/clarification_ui.css">
+  <link rel="stylesheet" href="./pages/console/static/modern_tables.css?v=rounded">
+  <link rel="stylesheet" href="./pages/console/static/final_review_report.css">
+  <link rel="stylesheet" href="./pages/console/static/answer_labels.css">
+  <link rel="stylesheet" href="./pages/console/static/vibrant_status_labels.css?v=copy-success">
+  <link rel="stylesheet" href="./pages/console/static/answer_progress.css">
+  <link rel="stylesheet" href="./pages/console/static/command_results.css">
+  <link rel="stylesheet" href="./pages/console/static/conversation_width.css?v=ask-stop">
+  <link rel="stylesheet" href="./pages/console/static/answer_layout.css?v=investigation-details">
+  <link rel="stylesheet" href="./pages/console/static/ui_motion.css">
+  <script src="./pages/console/static/vendor/markdown-it.min.js" defer></script>
+  <script src="./pages/console/static/vendor/highlight.min.js" defer></script>
+  <script src="./pages/console/static/vendor/highlight-powershell.min.js" defer></script>
+  <script src="./pages/console/static/answer_labels.js" defer></script>
+  <script src="./pages/console/static/vibrant_status_labels.js" defer></script>
+  <script src="./pages/console/static/answer_progress.js" defer></script>
+  <script src="./pages/console/static/command_results.js" defer></script>
+  <script src="./pages/console/static/diagram_downloads.js?v=clear-downloads" defer></script>
+  <script src="./pages/console/static/answer_layout.js?v=investigation-details" defer></script>
+  <script src="./pages/console/static/markdown.js?v=investigation-details" defer></script>
+  <script src="./pages/console/static/document_exports.js?v=msr-calendar" defer></script>
+  <script src="./pages/console/static/wiki_report_publish.js" defer></script>
+  <link rel="stylesheet" href="./pages/console/static/office_previews.css?v=1">
+  <script src="./pages/console/static/office_previews.js?v=2" defer></script>
+  <script src="./pages/console/static/chat_runs.js" defer></script>
+  <script src="./pages/console/static/chat_completion.js?v=completion-alerts" defer></script>
+  <script src="./pages/console/static/chat_drag.js" defer></script>
+  <script src="./pages/console/static/record_locks.js" defer></script>
+  <script src="./pages/console/static/bedrock_gpt_ui.js" defer></script>
+  <script src="./pages/console/static/field_help.js" defer></script>
+  <script src="./pages/console/static/ui_motion.js" defer></script>
+  <script src="./pages/console/static/recent_chats.js?v=chat-completion" defer></script>
+  <script src="./pages/console/static/import_progress.js?v=paste-progress" defer></script>
+  <script src="./pages/console/static/paste_cleanup.js" defer></script>
+  <script src="./pages/console/static/message_favorites.js?v=favorites-disclosure" defer></script>
+  <script src="./pages/console/static/chat_recycle.js" defer></script>
+  <script src="./pages/console/static/feedback_review_ui.js" defer></script>
+  <script src="./pages/console/static/message_time.js" defer></script>
+  <script src="./pages/console/static/answer_quality.js" defer></script>
+  <script src="./pages/console/static/local_evidence_ui.js" defer></script>
+  <script src="./pages/console/static/knowledge_index_ui.js" defer></script>
+  <script src="./pages/console/static/message_navigation.js?v=favorites-shortcut" defer></script>
+  <script src="./pages/console/static/todo_priority_ui.js" defer></script>
+  <script src="./pages/console/static/todo_status_ui.js?v=todo-reminders" defer></script>
+  <script src="./pages/console/static/project_records_ui.js" defer></script>
+  <script src="./pages/console/static/wiki_digest_ui.js" defer></script>
+  <script src="./pages/console/static/vendor/rich-editor.min.js" defer></script>
+  <link rel="stylesheet" href="./pages/console/static/workspace_start.css?v=glass-utilities-copy">
+  <script src="./pages/console/static/rich_composer.js?v=calculator-preview" defer></script>
+  <script src="./pages/console/static/inline_calculator.js?v=calculator-preview" defer></script>
+  <script src="./pages/console/static/latest_model_choices.js" defer></script>
+  <script src="./pages/console/static/workspace_start.js?v=scoped-briefing-sources" defer></script>
+  <script src="./pages/console/static/adoption_dashboard.js" defer></script>
+  <script src="./pages/console/static/reviewed_sharing.js?v=1" defer></script>
+  <script src="./pages/console/static/todo_reminders.js?v=1" defer></script>
+  <script src="./pages/console/static/ci_snapshots.js?v=1" defer></script>
+  <script src="./pages/console/static/incident_cases.js?v=1" defer></script>
+  <script src="./pages/console/static/chat_done.js?v=1" defer></script>
+  <script src="./pages/console/static/clarification_ui.js" defer></script>
+  <link rel="stylesheet" href="./pages/console/static/msr_setup.css?v=project-planning">
+  <script src="./pages/console/static/msr_setup_ui.js?v=project-planning" defer></script>
+  <script src="./pages/console/static/app.js?v=msr-planning-reconciled" defer></script>
+  <script src="./pages/console/static/saved_token_actions.js" defer></script>
+  <script src="./pages/console/static/github_repo_pills.js?v=shared-connection-pills" defer></script>
+  <script src="./pages/console/static/chat_followups.js" defer></script>
+  <script src="./pages/console/static/ai_connection_ui.js" defer></script>
+  <script src="./pages/console/static/temporary_chats_ui.js" defer></script>
+  <script src="./pages/console/static/local_ai_ui.js" defer></script>
+  <script src="./pages/console/static/usage_ui.js?v=weekly-budget-colors" defer></script>
+  <script src="./pages/console/static/diagnostics_ui.js" defer></script>
+  <script src="./pages/console/static/performance_ui.js" defer></script>
+  <script src="./pages/console/static/github_guidance_ui.js" defer></script>
+  <script src="./pages/console/static/maintenance_ui.js" defer></script>
+  <script src="./pages/console/static/library_ui.js?v=final-review-panel-models" defer></script>
+  <script src="./pages/console/static/document_formatter.js?v=document-previews" defer></script>
+  <script src="./pages/console/static/workspace_utilities.js?v=msr-setup" defer></script>
+  <script src="./pages/console/static/composer_formats.js" defer></script>
+  <script src="./pages/console/static/foreground_format.js" defer></script>
+  <script src="./pages/console/static/composer_ui.js" defer></script>
+  <script src="./pages/console/static/composer_expand.js" defer></script>
+  <script src="./pages/console/static/composer_glow.js?v=ask-stop" defer></script>
+  <script src="./pages/console/static/activity_flow.js?v=live-disclosure" defer></script>
+  <script src="./pages/console/static/transparent_chat_rows.js" defer></script>
+  <script src="./pages/console/static/manual_models_ui.js" defer></script>
+  <script src="./pages/console/static/investigation_ui.js" defer></script>
+  <script src="./pages/console/static/final_review_ui.js?v=review-reading-layout" defer></script>
+  <script src="./pages/console/static/system_monitor.js?v=usage-link-anchor" defer></script>
+  <link rel="stylesheet" href="./pages/console/static/workspace_panels.css?v=favorites-disclosure">
+  <link rel="stylesheet" href="./pages/console/static/chat_done.css?v=1">
+  <link rel="stylesheet" href="./pages/console/static/glass_theme.css?v=5">
+  <script src="./pages/console/static/admin_overview.js?v=panel-refresh" defer></script>
+</head>
+<body>
+  <section id="loginScreen" class="login-screen">
+    <div class="login-card">
+      <div class="login-brand"><img class="brand-mark" src="./pages/console/static/favicon.svg?v=am2" alt=""><div><h1>AiMate</h1><p>At Your Service</p></div></div>
+      <form id="loginForm">
+        <label>Who are you?<select id="loginRole"><option value="admin">Administrator</option><option value="developer">Developer · read &amp; write</option><option value="viewer">End-user · read</option><option value="reviewer">Reviewer · read</option></select></label>
+        <label id="accessCodeLogin" hidden>Access code<input id="accessCode" type="password" autocomplete="off" placeholder="Code from your administrator"></label>
+        <label id="passwordLogin">Development password<input id="password" type="password" autocomplete="current-password" placeholder="Enter your workspace password" required></label>
+        <label id="otpLogin" hidden><span id="otpLoginLabel">Authenticator code</span><input id="loginOtp" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="40" placeholder="6-digit code"></label>
+        <button class="primary" type="submit">Sign in</button>
+      </form>
+      <form id="organizationLoginForm" hidden>
+        <label>Organization email<input id="organizationLoginIdentifier" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="254" required></label>
+        <button type="submit">Sign in with your organization</button>
+      </form>
+      <button id="useRecoveryCode" class="login-link" type="button" hidden>Use a recovery code</button>
+      <button id="useDevLogin" class="login-link" type="button" hidden>Developer sign-in</button>
+      <button id="demoLogin" class="primary" hidden>Try the offline demo →</button>
+      <p id="demoLoginHint" class="hint" hidden>Sample project data and scripted answers. Changes reset on reload.</p>
+      <p id="loginError" class="error" role="alert"></p>
+      <details id="localPasswordHint" class="login-help"><summary>Where is my password?</summary><p class="hint">In your AiMate folder, run <code>.\.venv\Scripts\python.exe tools/show_workspace_password.py</code> in your private terminal. If you configured <code>APP_PASSWORD</code>, use that instead.</p></details>
+    </div>
+  </section>
+
+  <div id="workspace" class="workspace" hidden>
+    <aside class="sidebar" id="sidebar">
+      <div class="brand"><img class="brand-mark small" src="./pages/console/static/favicon.svg?v=am2" alt=""><div>AiMate<small>At Your Service</small></div><button id="expandSidebar" type="button" aria-label="Collapse sidebar" title="Collapse sidebar"><img class="sidebar-toggle-logo" src="./pages/console/static/favicon.svg?v=am2" alt=""><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h16v16H4zM9 4v16m7-11-3 3 3 3"/></svg></button></div>
+      <div class="sidebar-quick-actions">
+      <button id="newChat" class="new-chat" aria-label="New conversation" title="New conversation"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>New chat</span></button>
+      <button id="searchHistory" class="history-search-button" type="button" aria-label="Search saved chats" title="Search saved chats · Ctrl+K"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg><span>Search</span></button>
+      </div>
+      <div class="conversation-section-head"><p class="eyebrow section-label">CONVERSATIONS</p><button id="newGroup" type="button" title="New project" aria-label="New project">＋</button></div>
+      <button id="archiveView" class="archive-view" type="button" aria-pressed="false">Archived chats</button>
+      <button id="openChatRecycle" class="archive-view" type="button" hidden>Recycle bin</button>
+      <nav id="conversations" aria-label="Conversations"></nav>
+      <details id="sidebarTools" class="sidebar-bottom" open>
+        <summary aria-label="Show or hide tools" title="Show or hide tools"><span>Tools</span><svg class="tools-rail-icon" width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg><svg class="tools-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></summary>
+        <div class="sidebar-tools">
+        <button id="openFavorites"><svg class="sidebar-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 2.8 5.8 6.4.9-4.6 4.5 1.1 6.3-5.7-3-5.7 3 1.1-6.3-4.6-4.5 6.4-.9Z"/></svg><span>Favorites</span></button>
+        <button id="openDocumentFormatter" type="button" hidden><svg class="sidebar-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m7 6-5 6 5 6m10-12 5 6-5 6m-4-14-2 16"/></svg><span>Document formatter</span></button>
+        <button id="openKnowledge"><svg class="sidebar-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v15M12 5C9 3 5 3 2 4v15c3-1 7-1 10 1 3-2 7-2 10-1V4c-3-1-7-1-10 1Z"/><path d="M5 8h4M5 12h4M15 8h4M15 12h4"/></svg><span>My Diary</span></button>
+        <button id="openTodos"><svg class="sidebar-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="m7 12 3 3 7-7"/></svg><span>To-do</span></button>
+        <button id="openUsage"><svg class="sidebar-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18M7 16v-4M12 16V8M17 16V5"/></svg><span>Usage &amp; billing</span></button>
+        <button id="openSettings"><svg class="sidebar-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/><circle cx="8" cy="6" r="2" fill="var(--bg)"/><circle cx="16" cy="12" r="2" fill="var(--bg)"/><circle cx="10" cy="18" r="2" fill="var(--bg)"/></svg><span>Connections &amp; settings</span></button>
+
+
+        <button id="openHelp"><svg class="sidebar-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 0 1 5 0c0 2-2.5 2-2.5 4M12 17h.01"/></svg><span>Help</span></button>
+        <button id="logout"><svg class="sidebar-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4H4v16h5M9 12h12m-4-4 4 4-4 4"/></svg><span>Sign out</span></button>
+        <div id="accessMode" class="access-mode" role="status"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 8 3v6c0 5-8 9-8 9s-8-4-8-9V6l8-3Z"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg><span id="accessModeLabel">Admin · Read mode</span></div>
+        </div>
+      </details>
+      <div id="sidebarResize" class="sidebar-resize" role="separator" tabindex="0" aria-label="Resize conversation sidebar" aria-orientation="vertical" aria-valuemin="64" aria-valuemax="600" aria-valuenow="224" title="Drag to resize · double-click to reset"></div>
+    </aside>
+    <main>
+      <header><div><p class="eyebrow">WORKSPACE</p><div class="chat-title-row"><h2 id="chatTitle">Ask your project</h2><span id="chatDoneBadge" class="chat-done-badge" hidden>Done</span></div><p id="chatLocation" class="chat-location" hidden></p></div><div class="header-controls"><button id="tokenExpiryBadge" type="button" hidden></button><details id="chatMenu" class="chat-menu" hidden><summary aria-label="Conversation actions" title="Conversation actions">⋯</summary><div><button type="button" id="continueChat">Continue in new chat</button><button type="button" id="pinChat">Pin chat</button><button type="button" id="renameChat">Rename</button><button type="button" id="moveChat">Move to project</button><button type="button" id="copyChat">Copy chat</button><button type="button" id="exportChat">Export Markdown</button><button type="button" id="toggleChatDone" hidden>Mark as done</button><button type="button" id="archiveChat">Archive</button><button type="button" id="deleteChat" class="error">Delete</button></div></details><button id="headerSettings" aria-label="Open connections and settings">⚙</button><button id="mobileMenu" class="mobile-only" aria-label="Workspace menu">☰</button><button id="openAppearance" type="button" class="appearance-button" aria-label="Appearance" title="Appearance"><svg class="sidebar-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg></button></div></header>
+      <div class="source-bar" id="sourceBar"></div>
+      <p id="demoBanner" class="demo-banner" hidden>DEMO MODE · Fictional data · Scripted answers · Confirmations simulate changes only</p>
+      <section id="welcome" class="welcome">
+        <img class="welcome-icon" src="./pages/console/static/favicon.svg?v=am2" alt="">
+        <h1>AiMate, at your service.</h1>
+        <p class="muted">Find answers across your repos, tickets and builds.</p>
+        <div class="suggestions">
+          <button data-question="Read the README and relevant source files of my configured GitHub repositories. Give a brief architecture overview and cite the files you inspected."><b>Repo overview</b></button>
+          <button data-question="Show open pull requests in my configured repositories, with their review status and failing checks. Cite the sources."><b>Review PRs</b></button>
+          <button data-question="Inspect recent builds in my configured Jenkins and GitHub Actions sources. Summarize failures using logs you can actually read and cite the evidence."><b>Investigate builds</b></button>
+          <button data-question="Find unresolved issues in my configured Jira projects. Summarize priorities and blockers, with source links."><b>Find tickets</b></button>
+        </div>
+        <p id="setupHint" class="setup-hint">Start by adding your API connections in Settings.</p>
+      </section>
+      <section id="messages" class="messages" aria-live="polite"></section>
+      <footer class="composer-wrap">
+        <div class="live-activity-row">
+          <button id="liveActivityToggle" type="button" aria-label="Show activity details" aria-expanded="false" title="Show activity details" hidden><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="m6 3 5 5-5 5"/></svg></button>
+          <div id="activity" class="activity" role="status"></div>
+        </div>
+        <form id="chatForm" class="composer">
+          <div id="attachmentCards" class="attachment-cards" hidden aria-label="Attached files"></div>
+          <div id="composerFormatting"><div id="composerToolbar" class="composer-format-tools" role="toolbar" aria-label="Text formatting"></div><div id="composerAdvanced" class="composer-format-tools" role="toolbar" aria-label="Advanced formatting" hidden></div><div id="composerPreview" class="message-body composer-preview" hidden aria-label="Message preview"></div></div>
+          <textarea id="question" rows="2" maxlength="30000" placeholder="Ask AiMate" aria-label="Your question" required></textarea>
+          <div class="composer-bottom"><div class="composer-tools"><select id="modelMode" aria-label="Model selection" title="Auto selects Standard or Analysis. Manual choice overrides Auto."><option value="auto">Auto</option><option value="standard">Standard</option><option value="analysis">Analysis</option></select><select id="analysisStyle" aria-label="Analysis style" title="Response format / skill · Auto chooses a format for reviews and debugging"><option value="auto">Style · Auto</option><option value="plain">Plain</option></select><button id="privateToggle" type="button" aria-pressed="false" title="Private chat: session-only history; prompts still go to your selected AI provider">Private</button><button id="formatToggle" type="button" aria-label="Show or hide formatting" aria-controls="composerFormatting" aria-pressed="true" aria-expanded="true" title="Hide formatting">Format</button><button id="attachText" type="button" title="Attach a file" aria-label="Attach a file"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.4 11.1-9.2 9.2a6 6 0 0 1-8.5-8.5l10-10a4 4 0 0 1 5.7 5.7l-10 10a2 2 0 0 1-2.8-2.8l9.2-9.2"/></svg></button><input id="textAttachment" type="file" hidden multiple></div><button id="send" class="primary" type="submit" aria-label="Ask AiMate" title="Ask AiMate"><svg class="ask-icon" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5.75 11.25 12 5l6.25 6.25"/></svg><svg class="stop-icon" width="26" height="26" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="5.5" y="5.5" width="13" height="13" rx="2.5"/></svg></button></div>
+          <p class="footnote">The assistant uses your configured scope and token permissions. Review its evidence and proposed changes.</p>
+        </form>
+      </footer>
+    </main>
+  </div>
+
+  <dialog id="feedbackReviewsDialog" aria-labelledby="feedbackReviewsTitle"><div class="dialog-head"><h2 id="feedbackReviewsTitle">Feedback</h2><button class="close" data-close="feedbackReviewsDialog" aria-label="Close feedback reviews">×</button></div><p class="hint">Reviewer assessments, not automatic verification. Replies and tasks belong to this workspace.</p><label>View<select id="feedbackReviewFilter"><option value="all">All feedback</option><option value="new">New</option><option value="investigating">Investigating</option><option value="planned">Planned</option><option value="resolved">Resolved</option><option value="closed">Closed</option></select></label><div id="feedbackReviews"></div><button id="feedbackReviewMore" type="button" hidden>Show more</button><p id="feedbackReviewsError" class="error" role="alert"></p></dialog>
+  <dialog id="documentFormatter" aria-labelledby="documentFormatterTitle">
+    <div class="dialog-head"><h2 id="documentFormatterTitle">Document formatter</h2><button class="close" type="button" data-close="documentFormatter" aria-label="Close formatter">×</button></div>
+    <form>
+      <label>Format<select name="language" aria-label="Document format"><option value="json">JSON</option><option value="markdown">Markdown</option><option value="yaml" hidden>YAML</option><option value="python" hidden>Python</option><option value="mermaid" hidden>Mermaid workflow</option></select></label>
+      <label>Source<textarea name="source" rows="7" maxlength="30000" spellcheck="false"></textarea></label>
+      <label id="documentFormatterTextResult">Result<textarea name="result" rows="7" readonly spellcheck="false"></textarea></label>
+      <div id="documentFormatterDiagram" hidden></div>
+      <div class="conversation-action-buttons"><button id="copyDocumentFormat" type="button" disabled>Copy result</button><button class="primary" type="submit">Format</button></div>
+    </form>
+    <p class="hint" role="status"></p>
+  </dialog>
+  <dialog id="favoritesDialog" aria-labelledby="favoritesTitle">
+    <div class="dialog-head">
+      <h2 id="favoritesTitle">Favorite messages</h2>
+      <div class="dialog-actions">
+        <button id="favoritesViewToggle" type="button" aria-pressed="false" aria-label="Maximize favorites" title="Maximize favorites">
+          <svg class="maximize-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/></svg>
+          <svg class="restore-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7V5a1 1 0 0 1 1-1h9a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1h-2"/><rect x="4" y="9" width="12" height="12" rx="1"/></svg>
+        </button>
+        <button class="close" type="button" data-close="favoritesDialog" aria-label="Close favorites">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
+        </button>
+      </div>
+    </div>
+    <div class="favorites-body">
+      <div id="favoriteMessages"></div>
+      <p id="favoritesError" class="error" role="alert"></p>
+    </div>
+  </dialog>
+  <dialog id="appearanceDialog" aria-labelledby="appearanceTitle">
+    <div class="dialog-head"><h2 id="appearanceTitle">Appearance</h2><button class="close" data-close="appearanceDialog" aria-label="Close appearance">×</button></div>
+    <div class="appearance-preferences">
+      <fieldset id="fontPreferences" class="font-preferences" hidden>
+        <legend>Typography</legend>
+        <div class="font-preference-fields">
+          <label>Font<select id="appearanceFont">
+            <option value="default">Default</option>
+            <option value="roboto">Roboto</option>
+            <option value="rubik">Rubik</option>
+            <option value="open-sans">Open Sans</option>
+            <option value="google-sans">Google Sans</option>
+            <option value="agrave-pro">Agrave Pro</option>
+            <option value="montserrat">Montserrat</option>
+          </select></label>
+          <label>Text size<select id="appearanceFontSize"></select></label>
+        </div>
+        <small id="localFontHint" hidden>Agrave Pro uses your installed copy. The default font is used when it’s unavailable.</small>
+      </fieldset>
+    </div>
+    <h3 class="appearance-section-title" id="appearanceThemeTitle">Theme</h3>
+    <div class="theme-options" role="group" aria-labelledby="appearanceThemeTitle">
+      <button class="theme-option" type="button" data-theme-choice="navy" aria-pressed="true"><span class="theme-preview navy" aria-hidden="true"><i></i><b></b></span><strong>Navy</strong><small>Default</small></button>
+      <button class="theme-option" type="button" data-theme-choice="beige" aria-pressed="false"><span class="theme-preview beige" aria-hidden="true"><i></i><b></b></span><strong>Beige light</strong><small>Warm &amp; soft</small></button>
+      <button class="theme-option" type="button" data-theme-choice="black-blue" aria-pressed="false"><span class="theme-preview black-blue" aria-hidden="true"><i></i><b></b></span><strong>Alienware</strong><small>Black &amp; blue</small></button>
+    </div>
+    <section id="glassTransparencySettings" hidden>
+      <label class="glass-toggle">
+        <span>Glass effects</span>
+        <span class="glass-switch">
+          <input id="glassEnabled" type="checkbox" role="switch">
+          <span class="glass-switch-track" aria-hidden="true"></span>
+        </span>
+      </label>
+      <label for="glassTransparency">Glass transparency <output id="glassTransparencyAmount" for="glassTransparency">75%</output></label>
+      <input id="glassTransparency" type="range" min="0" max="100" step="1" value="75" aria-describedby="glassTransparencyHint">
+      <p id="glassTransparencyHint" class="hint">0% is solid. This setting applies across themes.</p>
+      <p id="glassTransparencySystem" class="hint" hidden>Your system is using solid surfaces for accessibility.</p>
+    </section>
+    <p class="hint">Saved in this browser.</p>
+  </dialog>
+  <dialog id="investigationDialog" class="investigation-dialog">
+    <div class="dialog-head"><h2>Investigation workspace</h2><button class="close" data-close="investigationDialog" aria-label="Close investigation">×</button></div>
+    <form id="investigationForm">
+      <div class="grid"><label>Workflow<select id="investigationPreset"></select></label><label>Target<input id="investigationTarget" maxlength="500" placeholder="Issue, PR or build" required></label></div>
+      <div id="investigationSteps" class="investigation-steps"></div>
+      <label>Checkpoint<textarea id="investigationNotes" rows="3" maxlength="6000" placeholder="What you found, what remains, and where to resume…"></textarea></label>
+      <div class="conversation-action-buttons"><button type="submit" class="primary">Save checkpoint</button><button id="resumeInvestigation" type="button">Continue in askbar</button></div>
+      <p id="investigationStatus" class="hint" role="status"></p>
+    </form>
+    <details id="investigationLkg" class="investigation-evidence" hidden>
+      <summary>Check a drop in the latest LKG</summary>
+      <form id="investigationLkgForm">
+        <div class="grid">
+          <label>Program<select name="program" required></select></label>
+          <label>OS<select name="os"><option value="linux">Linux</option><option value="windows">Windows</option></select></label>
+          <label>Product<input name="product" maxlength="100" required></label>
+          <label>Release<input name="release" maxlength="100" required></label>
+          <label>Component<input name="component" maxlength="100" required></label>
+          <label>Drop timestamp<input name="timestamp" inputmode="numeric" pattern="[0-9]{14}" maxlength="14" placeholder="YYYYMMDDHHMMSS" required></label>
+        </div>
+        <div class="conversation-action-buttons"><button type="submit">Check LKG</button></div>
+        <p id="investigationLkgStatus" role="status"></p>
+        <div id="investigationLkgSources" class="investigation-source"></div>
+      </form>
+    </details>
+    <details class="investigation-evidence" open><summary>Read evidence</summary><p class="hint">Saved read results from this chat. Current access and full coverage need rechecking.</p><div id="investigationEvidence"></div></details>
+  </dialog>
+  <dialog id="helpDialog" aria-labelledby="helpTitle">
+    <div class="dialog-head"><h2 id="helpTitle">AiMate help</h2><button class="close" data-close="helpDialog" aria-label="Close help">×</button></div>
+    <div class="help-tabs record-tabs" role="tablist" aria-label="Help topics">
+      <button id="help-tab-guide" type="button" role="tab" data-help-tab="guide" aria-controls="help-guide" aria-selected="true" aria-pressed="true">Quick guide</button>
+      <button id="help-tab-shortcuts" type="button" role="tab" data-help-tab="shortcuts" aria-controls="help-shortcuts" aria-selected="false" aria-pressed="false" tabindex="-1">Shortcuts</button>
+      <button id="help-tab-troubleshooting" type="button" role="tab" data-help-tab="troubleshooting" aria-controls="help-troubleshooting" aria-selected="false" aria-pressed="false" tabindex="-1">Troubleshooting</button>
+      <button id="help-tab-about" type="button" role="tab" data-help-tab="about" aria-controls="help-about" aria-selected="false" aria-pressed="false" tabindex="-1">About</button>
+    </div>
+    <section id="help-guide" class="help-page" role="tabpanel" aria-labelledby="help-tab-guide">
+      <div class="help-cards">
+        <article><h3>Connect your sources</h3><p>Add AI access, then GitHub, Jira or Jenkins. Save and check access. Blank token fields keep your saved token.</p><button type="button" data-help-action="openSettings">Open connections</button></article>
+        <article><h3>Ask with a link</h3><p>Paste a ticket, PR or build link with your question. Open the reply’s source links to check the evidence.</p><p class="help-example">“Read this build’s log and summarize the failures.”</p></article>
+        <article><h3>Keep your work together</h3><p>Use the chat’s ⋯ menu to rename, move, pin, export or archive it. Search chats finds saved messages without AI calls.</p><button type="button" data-help-action="searchHistory">Search saved chats</button></article>
+        <article><h3>Reuse notes and track cost</h3><p>Keep key–value notes in My Diary and tasks in To-do. Usage &amp; billing shows recorded tokens and available cost estimates.</p><div class="help-links"><button type="button" data-help-action="openKnowledge">My Diary</button><button type="button" data-help-action="openUsage">View usage</button></div></article>
+      </div>
+      <p class="help-note">Changes are proposed for review. Check the target and details before confirming execution.</p>
+      <p class="help-note">Use the bottom-right icons to jump to the top, bottom, or a pinned message in this chat. The desktop rail also previews messages on hover.</p>
+    </section>
+    <section id="help-shortcuts" class="help-page" role="tabpanel" aria-labelledby="help-tab-shortcuts" hidden>
+      <dl class="help-shortcuts">
+        <div><dt>Search saved chats</dt><dd><kbd>Ctrl</kbd> + <kbd>K</kbd></dd></div>
+        <div><dt>Open this shortcut guide</dt><dd><kbd>Ctrl</kbd> + <kbd>/</kbd></dd></div>
+        <div><dt>Send your question</dt><dd><kbd>Enter</kbd></dd></div>
+        <div><dt>New line in the ask bar</dt><dd><kbd>Shift</kbd> + <kbd>Enter</kbd></dd></div>
+        <div id="inlineCalculatorHelp" hidden><dt>Calculate in the Askbar or while editing a message</dt><dd>Type <kbd>12 * 4 =</kbd> to preview the result. Press <kbd>Enter</kbd> to insert it.</dd></div>
+        <div><dt>Close a dialog or reply details</dt><dd><kbd>Esc</kbd></dd></div>
+        <div><dt>Resize the sidebar with its edge focused</dt><dd><kbd>←</kbd> <kbd>→</kbd> · <kbd>Home</kbd> resets</dd></div>
+      </dl>
+      <p class="help-note">On Mac, use ⌘ instead of Ctrl for chat search and help.</p>
+    </section>
+    <section id="help-troubleshooting" class="help-page help-faq" role="tabpanel" aria-labelledby="help-tab-troubleshooting" hidden>
+      <details><summary>A connection passed, but a resource won’t open</summary><p>Checks cover the configured targets. A private repo, nested Jenkins job or specific build may have different access. Confirm the full URL and scope; expand the connection’s details to see the failed check.</p><button type="button" data-help-action="openSettings">Check connection details</button></details>
+      <details><summary>What do the connection dots mean?</summary><p><span class="success">Green</span>: checked targets passed. <span class="warning">Orange</span>: some passed. <span class="error">Red</span>: check failed. Gray: not checked. Hover a dot for its status.</p></details>
+      <details><summary>The AI model rejects my request</summary><p>Open AI model settings and check the model, region and endpoint. Your provider must allow that model. An AI connection test may be billable.</p></details>
+      <details><summary>Analysis is unavailable</summary><p>Configure an Analysis model in AI settings. Auto can select it for debugging or analysis; Standard uses your regular model.</p></details>
+      <details><summary>How many chats can answer at once?</summary><p>The workspace allows <span id="helpParallelChats">3</span> parallel replies, with one request per chat. Stop cancels only the chat you are viewing. Once a request ends, its slot is available again.</p></details>
+      <details><summary>I want to continue an older investigation</summary><p>Open the original chat from the sidebar or Search chats. To branch off, use “Continue in new chat” from its top menu. A regular new chat starts a separate conversation.</p></details>
+      <details><summary>An attachment isn’t accepted</summary><p>Paste screenshots directly, or use the paperclip. Attach up to six files, including four images. Documents: up to 20 MB each by default; the paperclip shows your server limit. PDFs: 80 pages, or four scanned pages per message. Images are resized to 2048 pixels. Extracted text: 1,000,000 characters per file, 3,000,000 per message; the AI reads it in searchable pages. ZIP expansion and compression limits also apply. Attached content is sent to your selected AI provider when you ask.</p></details>
+      <details><summary>I can’t sign in with my authenticator</summary><p>Use a fresh six-digit code and check your device’s automatic time setting. If your authenticator is unavailable, choose “Use a recovery code”; each saved recovery code works once.</p></details>
+      <details><summary>Why is the cost missing?</summary><p>Recorded tokens can still appear when a model has no configured price. Set its rates in Usage &amp; billing. Estimated cost is not your provider’s final invoice.</p></details>
+    </section>
+    <section id="help-about" class="help-page help-about" role="tabpanel" aria-labelledby="help-tab-about" hidden>
+      <img class="brand-mark" src="./pages/console/static/favicon.svg?v=am2" alt="">
+      <h3>AiMate</h3><p class="muted">At Your Service · Created by Abhijit Roy</p>
+      <p>A workspace for investigating code, tickets and builds, with saved chats, personal notes and reviewed changes.</p>
+      <p class="help-note">Saved work lives in this app’s local data directory. Questions and source content used for an answer are sent to your selected AI provider. Access follows your configured scope and token permissions.</p>
+    </section>
+  </dialog>
+  <dialog id="historySearchDialog">
+    <div class="dialog-head"><h2>Search chats</h2><button class="close" data-close="historySearchDialog" aria-label="Close chat search">×</button></div>
+    <label class="history-search-input"><span class="hint">Saved messages · all folders and archived chats · no AI tokens</span><input id="historySearchInput" type="search" maxlength="200" placeholder="Find a ticket, PR, build or phrase…" autocomplete="off"></label>
+    <p id="historySearchStatus" class="hint" role="status">Search your previous work.</p>
+    <div id="historySearchResults" class="history-search-results"></div>
+  </dialog>
+  <dialog id="chatRecycleDialog" aria-labelledby="chatRecycleTitle">
+    <header class="dialog-head"><h2 id="chatRecycleTitle">Recycle bin</h2><button type="button" class="close" data-close="chatRecycleDialog" aria-label="Close recycle bin">×</button></header>
+    <div id="chatRecycleList" class="knowledge-list"></div>
+    <p id="chatRecycleError" class="error" role="alert"></p>
+  </dialog>
+  <dialog id="conversationDialog" class="compact-dialog">
+    <div class="dialog-head"><h2 id="conversationDialogTitle">Rename conversation</h2><button class="close" data-close="conversationDialog" aria-label="Close conversation action">×</button></div>
+    <form id="conversationActionForm">
+      <label id="conversationNameLabel">Name<input id="conversationName" maxlength="100" autocomplete="off"></label>
+      <label id="conversationGroupLabel" hidden>Project<select id="conversationGroup"></select></label>
+      <p id="conversationDeleteHint" class="muted" hidden>This permanently deletes the chat and its messages.</p>
+      <label id="conversationKeepFavoritesLabel" hidden><input id="conversationKeepFavorites" type="checkbox" checked> Keep pinned messages in Favorites</label>
+      <p id="conversationActionError" class="error" role="alert"></p>
+      <div class="conversation-action-buttons"><button type="button" data-close="conversationDialog">Cancel</button><button id="conversationActionSubmit" class="primary" type="submit">Save name</button></div>
+    </form>
+  </dialog>
+  <dialog id="groupDialog" class="compact-dialog">
+    <div class="dialog-head"><h2 id="groupDialogTitle">New project</h2><button class="close" data-close="groupDialog" aria-label="Close project settings">×</button></div>
+    <form id="groupForm">
+      <div class="folder-field"><div class="field-label"><label for="groupName">Project name</label><button type="button" class="field-info" data-field-help="projectHelp" aria-label="About projects and workspaces" aria-controls="projectHelp" aria-expanded="false" title="Project: organizes chats here. Workspace: separate chats, data and connections."><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7v.1"/></svg></button></div><span id="projectHelp" class="field-help" hidden><b>Project:</b> organizes chats here. Projects can contain subprojects.<br><b>Workspace:</b> separate chats, data and connections.</span><input id="groupName" maxlength="80" autocomplete="off" required></div>
+      <div id="groupPlacement"><label>Inside<select id="groupParent"></select></label></div>
+      <div id="projectRecordActions" class="conversation-action-buttons" hidden>
+        <button id="projectTodos" type="button">Project To-do</button>
+        <button id="projectDiary" type="button">Project Diary</button>
+      </div>
+      <p id="groupError" class="error" role="alert"></p>
+      <div class="conversation-action-buttons"><button id="removeGroup" type="button" class="error" hidden>Delete project</button><button type="button" data-close="groupDialog">Cancel</button><button id="saveGroup" class="primary" type="submit">Create</button></div>
+    </form>
+  </dialog>
+  <dialog id="knowledgeDialog" aria-labelledby="knowledgeTitle">
+    <div class="dialog-head"><div><p class="eyebrow">YOUR REUSABLE RECORDS</p><h2 id="knowledgeTitle" class="knowledge-title"><span class="knowledge-title-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v15M12 5C9 3 5 3 2 4v15c3-1 7-1 10 1 3-2 7-2 10-1V4c-3-1-7-1-10 1Z"/><path d="M5 8h4M5 12h4M15 8h4M15 12h4"/></svg></span> My Diary</h2></div><button id="resizeDiary" type="button" aria-pressed="false">Maximize</button><button class="close" data-close="knowledgeDialog" aria-label="Close My Diary">×</button></div>
+    <div class="diary-body">
+    <p class="hint">Save facts, links and preferences. AiMate searches relevant records when needed. Use Connections for secret tokens.</p>
+    <div class="record-toolbar"><div class="record-tabs"><button id="viewKnowledge" type="button" aria-pressed="true">View records</button><button id="manageKnowledge" type="button" aria-pressed="false">Add / edit</button><button id="openLibrary" type="button">Saved prompts</button></div><input id="knowledgeSearch" placeholder="Find a record…" aria-label="Search My Diary"><select id="diaryProjectFilter" aria-label="Filter Diary by project" hidden></select></div><p id="knowledgeCount" class="hint"></p>
+    <p id="knowledgeError" class="error" role="alert"></p><div id="knowledgeCards" class="knowledge-cards"></div>
+    <div id="knowledgeReader" hidden>
+      <div id="diaryRecordList" role="group" aria-label="Saved records"></div>
+      <section id="diaryRecordDetail" aria-label="Selected record details" tabindex="0"></section>
+    </div>
+    <div id="knowledgeEditor" class="knowledge-layout" hidden>
+      <div><div id="knowledgeList"></div><button id="newRecord" type="button">＋ New record</button></div>
+      <form id="knowledgeForm"><label>Key<input id="recordKey" maxlength="100" required placeholder="release_branch"></label><label>Value<textarea id="recordValue" rows="6" maxlength="6000" required placeholder="main · release notes and links…"></textarea></label><label>Area<select id="recordGroup"></select></label><div class="conversation-action-buttons"><button id="deleteRecord" type="button" class="error" hidden>Delete record</button><button class="primary" type="submit">Save record</button></div></form>
+    </div>
+    </div>
+  </dialog>
+  <dialog id="libraryDialog"><div class="dialog-head"><h2>Prompts &amp; skills</h2><button class="close" data-close="libraryDialog" aria-label="Close saved prompts">×</button></div><input id="librarySearch" placeholder="Find a prompt…" aria-label="Find saved prompts"><div id="libraryItems" class="knowledge-cards"></div><details class="usage-card" open><summary>Add / edit</summary><form id="libraryForm"><label>Type<select id="libraryKind"><option value="prompt">Prompt</option><option value="template">Analysis template</option><option value="skill">Skill / checklist</option></select></label><label>Name<input id="libraryTitle" maxlength="80" required></label><label>Prompt<textarea id="libraryBody" rows="4" maxlength="6000" required></textarea></label><div class="conversation-action-buttons"><button id="newLibrary" type="button">New</button><button id="saveLibrary" class="primary" type="submit">Save prompt</button></div></form></details><p id="libraryError" class="error" role="alert"></p></dialog>
+  <dialog id="todoDialog" aria-labelledby="todoTitleHeading">
+    <div class="dialog-head">
+      <h2 id="todoTitleHeading">To-do</h2>
+      <div class="dialog-actions">
+        <button id="todoViewToggle" type="button" aria-expanded="false" aria-controls="todoViewSummary" aria-label="Maximize" title="Maximize">
+          <svg class="todo-maximize-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/></svg>
+          <svg class="todo-restore-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7V5a1 1 0 0 1 1-1h9a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1h-2"/><rect x="4" y="9" width="12" height="12" rx="1"/></svg>
+        </button>
+        <button class="close" type="button" data-close="todoDialog" aria-label="Close to-do" title="Close to-do">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
+        </button>
+      </div>
+    </div>
+    <div class="todo-body">
+    <dl id="todoViewSummary" class="todo-view-summary" hidden>
+      <div><dt>Tasks shown</dt><dd id="todoShown"></dd></div>
+      <div><dt>Completed</dt><dd id="todoShownCompleted"></dd></div>
+      <div><dt>Waiting on prerequisites</dt><dd id="todoShownWaiting"></dd></div>
+    </dl>
+    <details id="wikiDigest" class="usage-card" hidden>
+      <summary>Wiki update review</summary>
+      <p class="hint">Finds published AiMate changes and completed feature tasks that may need a Wiki update. Updates are reviewed and published manually.</p>
+      <form id="wikiDigestForm">
+        <div class="conversation-action-buttons">
+          <label><input id="wikiDigestEnabled" type="checkbox"> Run daily</label>
+          <label>Time (local) <input id="wikiDigestTime" type="time" required value="09:00"></label>
+          <button type="submit" class="primary">Save schedule</button>
+          <button id="wikiDigestRun" type="button">Check now</button>
+        </div>
+      </form>
+      <p id="wikiDigestStatus" class="hint" role="status"></p>
+      <div id="wikiDigestHistory" hidden>
+        <h3>Recent checks</h3>
+        <div id="wikiDigestRuns"></div>
+      </div>
+    </details>
+    <form id="todoForm" class="todo-add">
+      <label class="todo-task-field">Task
+        <textarea id="todoTitle" rows="3" maxlength="6000" required placeholder="What needs doing? Add steps or notes on a new line."></textarea>
+      </label>
+      <div class="todo-form-options">
+        <label>Priority<select id="todoPriority" aria-label="Task priority" hidden><option value="P2">P2 · Normal</option></select></label>
+        <label>Type<select id="todoType" aria-label="Task type"><option value="task">Task</option><option value="enhancement">Enhancement</option><option value="feature">Feature</option><option value="story">Story</option><option value="bug">Bug</option><option value="triage">Triage</option><option value="note">Note</option></select></label>
+        <label>Project<select id="todoProject" aria-label="Task project" hidden></select></label>
+      </div>
+      <button class="primary" type="submit" id="saveTodo">Add task</button>
+      <button id="cancelTodoEdit" type="button" hidden>Cancel</button>
+      <details id="todoDependencies" hidden>
+        <summary>Prerequisites</summary>
+        <p id="todoPrerequisiteHint" class="hint"></p>
+        <div class="todo-prerequisite-picker">
+          <select id="todoPrerequisitePicker" aria-label="Prerequisite task"></select>
+          <button id="todoAddPrerequisite" type="button">Add prerequisite</button>
+        </div>
+        <ul id="todoPrerequisites" aria-label="Selected prerequisites"></ul>
+      </details>
+    </form>
+    <div id="todoToolbar" class="record-toolbar"><div class="record-tabs" id="todoFilters"><button type="button" data-filter="open" aria-pressed="true">Open</button><button type="button" data-filter="completed" aria-pressed="false">Completed</button><button type="button" data-filter="all" aria-pressed="false">All</button></div><select id="todoTypeFilter" aria-label="Filter task type"><option value="">All types</option><option value="task">Task</option><option value="enhancement">Enhancement</option><option value="feature">Feature</option><option value="story">Story</option><option value="bug">Bug</option><option value="triage">Triage</option><option value="note">Note</option></select><select id="todoPriorityFilter" aria-label="Filter task priority" hidden><option value="">All priorities</option></select><select id="todoProjectFilter" aria-label="Filter tasks by project" hidden></select><select id="todoSort" aria-label="Sort tasks" hidden><option value="created">Newest created</option><option value="priority">Priority</option></select><span id="todoCount" class="hint"></span></div>
+    <div id="todoReminderPreferences" class="todo-reminder-preferences" hidden>
+      <button id="todoBrowserAlerts" type="button" aria-pressed="false">Enable browser reminders</button>
+      <span id="todoBrowserStatus" class="hint" role="status"></span>
+    </div>
+    <div id="todoList" class="todo-list"></div><p id="todoError" class="error" role="alert"></p>
+    </div>
+  </dialog>
+  <dialog id="todoReminderDialog" aria-labelledby="todoReminderHeading">
+    <header><h2 id="todoReminderHeading">Task reminder</h2><button class="close" data-close="todoReminderDialog" aria-label="Close task reminder">×</button></header>
+    <p id="todoReminderTask"></p>
+    <p id="todoReminderState" class="hint"></p>
+    <form id="todoReminderForm">
+      <label>Date and time <input id="todoReminderWall" type="datetime-local" required></label>
+      <label>Time zone <input id="todoReminderZone" list="todoReminderZones" maxlength="100" required></label>
+      <datalist id="todoReminderZones"></datalist>
+      <div class="todo-reminder-field"><label for="todoReminderRepeat">Repeat</label><select id="todoReminderRepeat"><option value="once">Once</option><option value="daily">Daily</option><option value="weekly">Weekly</option></select></div>
+      <div class="dialog-actions">
+        <button id="todoReminderAcknowledge" type="button" hidden>Acknowledge overdue</button>
+        <button id="todoReminderPause" type="button" hidden>Pause</button>
+        <button id="todoReminderDelete" type="button" class="error" hidden>Delete reminder</button>
+        <button id="todoReminderSave" class="primary" type="submit">Save reminder</button>
+      </div>
+    </form>
+    <div id="todoReminderSnooze" class="todo-reminder-snooze" hidden>
+      <div class="todo-reminder-field"><label for="todoReminderSnoozeDelay">Snooze</label><select id="todoReminderSnoozeDelay"><option value="5">5 minutes</option><option value="10">10 minutes</option><option value="30">30 minutes</option><option value="60">1 hour</option><option value="custom">Custom time</option></select></div>
+      <label id="todoReminderSnoozeCustom" hidden>Custom time in reminder’s time zone <input id="todoReminderSnoozeWall" type="datetime-local"></label>
+      <button id="todoReminderSnoozeApply" type="button">Snooze overdue</button>
+    </div>
+    <p id="todoReminderError" class="error" role="alert"></p>
+  </dialog>
+  <dialog id="todoDependencyConfirm" aria-labelledby="todoDependencyConfirmTitle">
+    <h2 id="todoDependencyConfirmTitle">Remove dependency links?</h2>
+    <p>These links will be removed. Other tasks will keep their content and status.</p>
+    <ul id="todoAffectedLinks"></ul>
+    <form method="dialog" class="dialog-actions">
+      <button value="cancel" autofocus>Cancel</button>
+      <button id="todoDependencyContinue" value="confirm" class="error"></button>
+    </form>
+  </dialog>
+  <dialog id="usageDialog" aria-labelledby="usageTitle">
+    <header class="usage-header">
+      <div><h2 id="usageTitle">Usage &amp; billing</h2><p>Your activity and estimated model spend</p></div>
+      <div class="usage-header-actions">
+        <button id="toggleUsageView" type="button" aria-expanded="false" aria-controls="usageDetails" title="Maximize usage view">
+          <svg class="usage-expand-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 4H4v4m12-4h4v4M4 16v4h4m12-4v4h-4"/></svg>
+          <svg class="usage-restore-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" hidden><path d="M4 8h4V4m12 4h-4V4M4 16h4v4m12-4h-4v4"/></svg>
+          <span>Maximize</span>
+        </button>
+        <button class="close" data-close="usageDialog" aria-label="Close usage">×</button>
+      </div>
+    </header>
+    <div class="usage-body">
+      <div class="usage-toolbar">
+        <label for="usageDays">Reporting period</label>
+        <select id="usageDays"><option value="7">Last 7 days</option><option value="30" selected>Last 30 days</option><option value="90">Last 90 days</option><option value="366">Last year</option></select>
+      </div>
+      <div class="usage-feedback"><p id="usageNotice" role="status" hidden></p><p id="usageError" class="error" role="alert" hidden></p></div>
+      <div id="usageData" hidden>
+        <div id="usageSummary" class="usage-metrics"></div>
+        <div class="usage-overview">
+          <section class="usage-surface usage-activity" aria-labelledby="usageActivityTitle">
+            <div class="usage-section-head">
+              <h3 id="usageActivityTitle">Activity over time</h3>
+              <select id="usageMetric" aria-label="Activity chart metric"><option value="tokens">Tokens</option><option value="entries">Usage entries</option><option value="cost">Estimated cost</option></select>
+            </div>
+            <div id="usageChart"></div>
+          </section>
+          <section id="usageBilling" class="usage-surface" aria-labelledby="usageBudgetTitle">
+            <h3 id="usageBudgetTitle">Monthly budget</h3>
+            <div id="usageBudgetSummary"></div>
+            <button id="openUsageBudget" type="button">Manage budget</button>
+          </section>
+        </div>
+        <div id="usageDetails" hidden>
+          <section class="usage-surface" aria-labelledby="usageModelsTitle">
+            <div class="usage-section-head"><h3 id="usageModelsTitle">Usage by model</h3><button id="exportUsageModels" type="button">Export model CSV</button></div>
+            <p class="usage-help">Input and output are shown separately from cached tokens. Select a model to edit its rates.</p>
+            <div id="usageModels" class="usage-scroll-table"></div>
+          </section>
+          <div class="usage-detail-grid">
+            <section class="usage-surface" aria-labelledby="usageSourcesTitle"><h3 id="usageSourcesTitle">Usage by activity</h3><div id="usageSources" class="usage-scroll-table"></div></section>
+            <section class="usage-surface" aria-labelledby="usageCallsTitle"><h3 id="usageCallsTitle">Call outcomes</h3><p class="usage-help">Shows logged calls, including calls with no token data.</p><div id="usageCalls" class="usage-scroll-table"></div></section>
+            <section class="usage-surface" aria-labelledby="usageInvoicesTitle"><h3 id="usageInvoicesTitle">Saved bill comparisons</h3><p class="usage-help">Amounts entered from your provider bills.</p><div id="usageInvoices" class="usage-scroll-table"></div></section>
+          </div>
+          <details class="usage-surface"><summary>Daily breakdown</summary>
+            <div class="usage-section-head usage-daily-tools"><p class="usage-help">Dates follow your device timezone.</p><button id="exportUsage" type="button">Export daily CSV</button></div>
+            <div id="usageDaily" class="usage-scroll-table"></div>
+          </details>
+          <section aria-labelledby="usageSettingsTitle" class="usage-settings">
+            <h3 id="usageSettingsTitle">Billing settings</h3>
+            <div class="usage-detail-grid">
+              <details id="usageRateSettings" class="usage-surface"><summary>Model rates</summary><p class="usage-help">Use the rates published by your provider. Save an override in USD per million tokens when your provider publishes different rates. Leave unpublished cache rates blank.</p><form id="usageRateForm"><label>Model ID<input id="rateModel" list="usageModelOptions" required maxlength="200"><datalist id="usageModelOptions"></datalist></label><div class="fields two"><label>Input<input id="rateInput" type="number" min="0" max="100000" step="any" required></label><label>Output<input id="rateOutput" type="number" min="0" max="100000" step="any" required></label><label>Cache read<input id="rateRead" type="number" min="0" max="100000" step="any"></label><label>Cache write<input id="rateWrite" type="number" min="0" max="100000" step="any"></label></div><button class="primary" type="submit">Save rates</button></form></details>
+              <details id="usageBudgetSettings" class="usage-surface"><summary>Monthly budget</summary><p class="usage-help">The budget uses AiMate’s estimates and resets each month in UTC.</p><form id="usageBudgetForm"><div class="fields two"><label>Monthly USD (0 disables)<input id="usageBudget" type="number" min="0" max="1000000" step="any" required value="0"></label><label>When reached<select id="usageBudgetMode"><option value="warn">Show a warning</option><option value="stop">Stop new model requests</option></select></label></div><button class="primary" type="submit">Save budget</button></form></details>
+              <details class="usage-surface"><summary>Compare a provider bill</summary><p class="usage-help">Enter the billed USD for one model and month. Taxes, usage in other apps, and missing rates can affect the difference.</p><form id="usageInvoiceForm"><label>Billing month<input id="invoiceMonth" type="month" required></label><label>Model ID<input id="invoiceModel" list="usageModelOptions" maxlength="200" required></label><label>Billed USD<input id="invoiceAmount" type="number" min="0" max="1000000" step="any" required></label><button class="primary" type="submit">Save comparison</button></form></details>
+            </div>
+          </section>
+          <details class="usage-coverage"><summary>How usage and costs are measured</summary><p id="usageCoverage" class="usage-help"></p></details>
+        </div>
+      </div>
+    </div>
+  </dialog>
+  <dialog id="regenerateDialog" aria-labelledby="regenerateTitle">
+    <div class="dialog-head"><h2 id="regenerateTitle">Regenerate reply</h2><button type="button" class="close" data-close="regenerateDialog" aria-label="Close regeneration">×</button></div>
+    <p class="hint">The original reply stays in the chat. The model uses the original prompt, attachments and earlier messages. This request can incur new usage and uses saved inputs only.</p>
+    <form id="regenerateForm"><label>Model<select id="regenerateModel" required></select></label><div class="dialog-footer"><button type="submit" class="primary">Generate alternate reply</button></div></form>
+  </dialog>
+  <dialog id="cleanupDialog"><div class="dialog-head"><h2>Safe cleanup</h2><button class="close" data-close="cleanupDialog" aria-label="Close cleanup">×</button></div><div id="cleanupItems"></div><p id="cleanupNotice" class="hint"></p><button id="confirmCleanup" class="primary" type="button">Confirm cleanup</button><p id="cleanupError" class="error" role="status"></p></dialog>
+  <dialog id="settingsDialog" aria-labelledby="settingsTitle">
+    <div class="settings-header">
+      <div class="dialog-head"><h2 id="settingsTitle">Connections &amp; settings</h2><button class="close" data-close="settingsDialog" aria-label="Close settings">×</button></div>
+      <nav class="settings-tabs" role="tablist" aria-label="Connection settings">
+        <button type="button" role="tab" id="tab-ai" data-settings-tab="ai" aria-controls="settings-ai" aria-selected="true">AI model <span class="connection-dot" data-connection-dot="ai"></span></button>
+        <button type="button" role="tab" id="tab-github" data-settings-tab="github" aria-controls="settings-github" aria-selected="false" tabindex="-1">GitHub <span class="connection-dot" data-connection-dot="github"></span></button>
+        <button type="button" role="tab" id="tab-jira" data-settings-tab="jira" aria-controls="settings-jira" aria-selected="false" tabindex="-1">Jira <span class="connection-dot" data-connection-dot="jira"></span></button>
+        <button type="button" role="tab" id="tab-jenkins" data-settings-tab="jenkins" aria-controls="settings-jenkins" aria-selected="false" tabindex="-1">Jenkins <span class="connection-dot" data-connection-dot="jenkins"></span></button>
+        <button type="button" role="tab" id="tab-organization-wiki" data-settings-tab="organization_wiki" aria-controls="settings-organization-wiki" aria-selected="false" tabindex="-1" hidden>Wiki <span class="connection-dot" data-connection-dot="organization_wiki"></span></button>
+        <button type="button" role="tab" id="tab-artifactory" data-settings-tab="artifactory" aria-controls="settings-artifactory" aria-selected="false" tabindex="-1" hidden>Artifactory <span class="connection-dot" data-connection-dot="artifactory"></span></button>
+        <button type="button" role="tab" id="tab-changes" data-settings-tab="changes" aria-controls="settings-changes" aria-selected="false" tabindex="-1">Admin</button>
+      </nav>
+    </div>
+    <form id="settingsForm">
+      <div id="settings-ai" data-settings-panel="ai" role="tabpanel" aria-labelledby="tab-ai">
+      <fieldset><legend>AI model connection</legend>
+        <div class="connection-summary" data-connection-summary="ai" role="status"></div>
+          <div id="bedrockSetup" hidden>
+            <label>Setup<select name="ai.bedrock_mode"><option value="simple">Simple · token access</option><option value="advanced">Advanced · model &amp; AWS settings</option></select></label>
+            <p id="bedrockSimpleHint" class="hint">Claude Haiku 5.5 · us-east-2 · Bedrock API key. Just add your token.</p>
+          </div>
+        <div class="fields two"><label>Provider<select name="ai.provider"><option value="chatgpt">ChatGPT account</option><option value="anthropic">Anthropic API</option><option value="bedrock">AWS Bedrock Runtime · Claude</option></select></label><label id="apiModelLabel">Exact model / inference profile ID<input name="ai.model" placeholder="Model ID available to your account"></label><label id="chatgptModelLabel" hidden>Available model<select id="chatgptModel"><option value="">Connect your account first</option></select></label></div>
+        <div id="geminiSettings" hidden>
+          <div class="fields two"><label>Standard model<select id="geminiModel"></select></label><label>Analysis model<select id="geminiAnalysisModel"></select></label></div>
+          <label>Service-account JSON<input name="ai.gcp_credentials" type="password" autocomplete="off" spellcheck="false" maxlength="20000" placeholder="Paste the replacement service-account JSON"></label>
+          <div class="test-row"><button id="importGeminiCredentials" type="button">Import credential JSON</button><input id="geminiCredentialFile" type="file" accept=".json,application/json" hidden></div>
+          <p id="geminiHint" class="hint" role="status"></p>
+          <details><summary>Advanced</summary><div class="fields two"><label>Google Cloud project<input name="ai.gcp_project" placeholder="From your credential JSON"></label><label>Location<input name="ai.gcp_location" value="global" placeholder="global"></label></div><label class="check"><input name="ai.clear_gcp" type="checkbox">Remove saved Google credentials</label></details>
+        </div>
+        <div id="opencodeModels" hidden>
+          <div class="fields two"><label>Standard model<select id="opencodeModel"></select></label><label>Analysis model<select id="opencodeAnalysis"></select></label></div>
+          <p class="hint">GPT, Claude, Kimi and GLM · us-east-2 · your saved Bedrock key.</p>
+          <button id="downloadOpenCode" type="button">Download opencode.json</button>
+          <p id="opencodeHint" class="hint" role="status"></p>
+        </div>
+        <div id="bedrockGPTModels" hidden><label>Standard model<select id="bedrockGPTModel"><option value="custom">Custom profile ID</option></select></label><p class="hint">GPT-6.2 Sol is the default. Choose GPT-6.1 Sol if its access check fails. Profile access varies by account; inference uses AWS billing.</p><p id="bedrockGPTHint" class="hint" role="status"></p></div>
+        <div id="bedrockModelChoices" hidden>
+          <label>Standard model<select id="bedrockModel"><option value="custom">Custom model / profile ID</option></select></label>
+          <button id="refreshBedrockModels" type="button">Refresh available models</button>
+          <p id="bedrockModelsHint" class="hint" role="status">Organization presets; model access must be tested.</p>
+        </div>
+        <div id="chatgptConnection" hidden>
+          <div class="test-row"><label>Account<select id="chatgptAccount"><option value="">Add a ChatGPT account</option></select></label><button id="connectChatGPT" type="button" data-oai-siwc-button>Continue with ChatGPT</button><button id="disconnectChatGPT" type="button" hidden>Disconnect</button></div>
+          <p id="chatgptStatus" class="hint" role="status"></p>
+          <p class="hint">Uses your eligible ChatGPT plan. Go access will be checked after sign-in. <a href="https://chatgpt.com/settings/usage" target="_blank" rel="noopener noreferrer">Manage usage</a></p>
+        </div>
+        <div id="apiCredentials"><label id="aiKeyLabel">API key / Bedrock bearer key<input name="ai.api_key" type="password" autocomplete="off" placeholder="Leave blank to keep saved key"></label>
+          <div id="bedrockSettings" hidden>
+            <div class="fields two"><label>AWS region<input name="ai.region" placeholder="us-east-2"></label><label id="bedrockAuthLabel">Authentication<select name="ai.bedrock_auth"><option value="bearer">Bedrock API key</option><option value="iam">AWS credentials / server role</option></select></label></div>
+            <label id="bedrockEndpointLabel">Claude endpoint<select name="ai.bedrock_endpoint"><option value="runtime">Bedrock Runtime · model / inference profile</option><option value="mantle">Bedrock Mantle · native Claude model ID</option></select></label>
+            <div id="awsCredentials" hidden>
+              <div class="fields two"><label>AWS access key ID<input name="ai.aws_access_key" type="password" autocomplete="off"></label><label>AWS secret access key<input name="ai.aws_secret_key" type="password" autocomplete="off"></label></div>
+              <label>AWS session token · temporary credentials<input name="ai.aws_session_token" type="password" autocomplete="off"></label>
+              <label class="check"><input name="ai.clear_aws" type="checkbox">Remove saved AWS credentials</label>
+              <p class="hint">Leave all AWS fields blank to use the server's AWS credential chain when none are saved. Temporary credentials need their session token.</p>
+            </div>
+            <p class="hint">Use your AWS account's exact model ID and region. Inference and access tests use AWS billing.</p>
+          </div>
+        </div>
+        <details class="model-selection"><summary>Model selection</summary>
+          <label id="analysisModelLabel">Analysis model ID · optional<input name="ai.analysis_model" placeholder="Exact model / inference profile ID"></label>
+          <label id="bedrockAnalysisLabel" hidden>Analysis model · optional<select id="bedrockAnalysisModel"><option value="">Use Standard only</option><option value="custom">Custom model / profile ID</option></select></label>
+          <label id="chatgptAnalysisLabel" hidden>Analysis model · optional<select id="chatgptAnalysisModel"><option value="">Use Standard only</option></select></label>
+          <p class="hint">Your connected model is Standard. Auto can start with Analysis for deeper reasoning. Manual choice skips classification.</p>
+        </details>
+        <label>Auto model policy<select id="autoModelPolicy"><option value="auto">Balanced</option><option value="auto-quality">Quality</option><option value="auto-economy">Economy</option></select></label>
+        <details id="localAISettings" hidden><summary>Local LLM · offline</summary><p id="localAIState" class="hint" role="status">Off · saved cloud connection in use</p><p class="hint">Optional. Uses this laptop’s CPU and memory; larger requests can be slow. Enable only when needed.</p><label>Installed model<select id="localAIModel"><option value="qwen3:4b">Qwen3 4B</option></select></label><div class="local-ai-actions"><button id="checkLocalAI" type="button">Check local access</button><button id="useLocalAI" type="button" disabled>Enable local AI</button><button id="useCloudAI" type="button">Stop &amp; disable</button></div><p id="localAIMessage" class="hint" role="status">Install Ollama, then download qwen3:4b. Saved context may be stale.</p></details><div class="test-row"><details id="removeAIKey"><summary>Manage saved AI key</summary><label class="check"><input name="ai.clear_token" type="checkbox">Remove saved AI key</label></details><button id="testAIButton" type="button" data-test="ai">Save & check AI</button></div>
+        <div id="test-ai" class="connection-result" aria-live="polite"></div>
+      </fieldset>
+      </div>
+      <fieldset id="settings-github" data-settings-panel="github" role="tabpanel" aria-labelledby="tab-github" hidden><legend>GitHub connection</legend>
+        <div class="connection-summary" data-connection-summary="github" role="status"></div>
+        <div class="fields two"><label>GitHub API or organization URL<input name="github.url" placeholder="https://api.github.com"></label><label>Personal access token<input name="github.token" type="password" autocomplete="off" placeholder="Leave blank to keep saved token"></label></div>
+        <label>Repositories · name or GitHub link, one per line<textarea name="github.repos" rows="3" placeholder="owner/repository"></textarea></label>
+        <p class="hint">Repositories on github.com use the same API. Paste OWNER/REPO or a repo link; an organization URL also accepts short repo names. Private repos need a token. Enterprise: https://github.company.com/api/v3.</p>
+        <div class="test-row"><label class="check"><input name="github.clear_token" type="checkbox">Remove saved token</label><button type="button" data-test="github">Save & check repositories</button></div>
+        <div id="test-github" class="connection-result" aria-live="polite"></div>
+      </fieldset>
+      <fieldset id="settings-jira" data-settings-panel="jira" role="tabpanel" aria-labelledby="tab-jira" hidden><legend>Jira connection</legend>
+        <div class="connection-summary" data-connection-summary="jira" role="status"></div>
+        <label>Setup<select name="jira.mode"><option value="simple">Simple · PAT access</option><option value="advanced">Advanced · Cloud or selected projects</option></select></label>
+        <div class="fields two"><label>Site URL<input name="jira.url" placeholder="https://jira.example.com"></label><label>API token / personal access token<input name="jira.token" type="password" autocomplete="off" placeholder="Leave blank to keep saved token"></label></div>
+        <p class="hint" id="jiraSimpleHint">Site URL + PAT is enough. AiMate discovers the projects your account can access.</p>
+        <div id="jiraAdvanced" hidden>
+          <div class="fields two"><label>Authentication<select name="jira.auth"><option value="bearer">Data Center · PAT</option><option value="basic">Cloud · email + API token</option></select></label><label>Username / email<input name="jira.username" autocomplete="off"></label></div>
+          <div class="fields two"><label>API version<select name="jira.api_version"><option value="2">2 · Data Center</option><option value="3">3 · Cloud</option></select></label><label>Project access<select name="jira.access"><option value="all">All accessible projects</option><option value="selected">Selected projects only</option></select></label></div>
+          <label id="jiraProjectKeys">Project keys · one per line<textarea name="jira.projects" rows="2" placeholder="PROJECT"></textarea><span class="hint">Use the key, such as PROJECT, rather than the project name.</span></label>
+        </div>
+        <details><summary>Manage saved token</summary><label class="check"><input name="jira.clear_token" type="checkbox">Remove saved token</label></details>
+        <div class="test-row"><button type="button" data-test="jira">Save & connect</button></div>
+        <div id="test-jira" class="connection-result" aria-live="polite"></div>
+      </fieldset>
+      <fieldset id="settings-jenkins" data-settings-panel="jenkins" role="tabpanel" aria-labelledby="tab-jenkins" hidden><legend>Jenkins connection</legend>
+        <div class="connection-summary" data-connection-summary="jenkins" role="status"></div>
+        <label>Setup<select name="jenkins.mode"><option value="simple">Simple · token access</option><option value="advanced">Advanced · selected jobs</option></select></label>
+        <label>API token<input name="jenkins.token" type="password" autocomplete="off" placeholder="Leave blank to keep saved token"></label>
+        <p class="hint">Keep your controller and account saved. Replace only the token when it changes.</p>
+        <details id="jenkinsAccount"><summary>Controller &amp; account <span id="jenkinsAccountSummary"></span></summary>
+          <div class="fields two"><label>Controller URL<input name="jenkins.url" placeholder="https://jenkins.company.com"></label><label>Username / email<input name="jenkins.username" autocomplete="off"></label></div>
+          <p class="hint">Set these once. Use your Jenkins account ID if it differs from your Windows username.</p>
+        </details>
+        <div id="jenkinsAdvanced" hidden>
+          <label>Job access<select name="jenkins.access"><option value="all">All accessible jobs</option><option value="selected">Selected jobs only</option></select></label>
+          <label id="jenkinsJobNames">Job names · one per line<textarea name="jenkins.jobs" rows="2" placeholder="team/build"></textarea><span class="hint">Optional in Simple mode. Use folder/job for nested jobs.</span></label>
+        </div>
+        <details><summary>Manage saved token</summary><label class="check"><input name="jenkins.clear_token" type="checkbox">Remove saved token</label></details>
+        <div class="test-row"><button type="button" data-test="jenkins">Save &amp; connect</button></div>
+        <div id="test-jenkins" class="connection-result" aria-live="polite"></div>
+      </fieldset>
+      <fieldset id="settings-organization-wiki" data-settings-panel="organization_wiki" role="tabpanel" aria-labelledby="tab-organization-wiki" hidden>
+        <legend class="wiki-connection-legend">Wiki connection</legend>
+        <div class="wiki-connection-heading">
+          <h3>Wiki connection</h3>
+          <div class="connection-summary" data-connection-summary="organization_wiki" role="status"></div>
+        </div>
+        <div class="wiki-connection-fields">
+          <div>
+            <label>Setup<select name="organization_wiki.mode"><option value="simple">Simple · token only</option><option value="advanced">Advanced · manual setup</option></select></label>
+            <p id="wikiSimpleHint" class="hint">Uses the read permissions granted to your token.</p>
+          </div>
+          <label>Personal access token<input name="organization_wiki.token" type="password" autocomplete="off" placeholder="Leave blank to keep saved PAT"></label>
+        </div>
+        <div id="wikiAdvanced" hidden>
+          <label>Confluence site URL<input name="organization_wiki.url" type="url" placeholder="https://wiki.example.com"></label>
+          <label>Allowed space keys<textarea name="organization_wiki.spaces" rows="3" placeholder="One space key per line"></textarea></label>
+          <p class="hint">Include the site context path if it uses one. AiMate can search and read pages in the selected spaces.</p>
+        </div>
+        <div class="test-row">
+          <details class="wiki-token-management"><summary>Manage token</summary><label class="check"><input name="organization_wiki.clear_token" type="checkbox">Remove saved token</label></details>
+          <button class="primary" type="button" data-test="organization_wiki">Save &amp; connect</button>
+        </div>
+        <div id="test-organization_wiki" class="connection-result" aria-live="polite"></div>
+      </fieldset>
+      <fieldset id="settings-artifactory" data-settings-panel="artifactory" role="tabpanel" aria-labelledby="tab-artifactory" hidden>
+        <legend>Artifactory connection</legend>
+        <div class="connection-summary" data-connection-summary="artifactory" role="status"></div>
+        <div class="fields two">
+          <label>Artifactory base URL<input name="artifactory.url" type="url" placeholder="https://your-company.jfrog.io/artifactory"></label>
+          <label>Access token<input name="artifactory.token" type="password" autocomplete="off" placeholder="Leave blank to keep saved token"></label>
+        </div>
+        <label>Allowed repository keys<textarea name="artifactory.repos" rows="3" placeholder="One repository key per line"></textarea></label>
+        <p class="hint">Leave blank to check the connection only. Add repositories to let chats find artifacts and read text reports.</p>
+        <div class="test-row"><label class="check"><input name="artifactory.clear_token" type="checkbox">Remove saved token</label><button type="button" data-test="artifactory">Save &amp; connect</button></div>
+        <div id="test-artifactory" class="connection-result" aria-live="polite"></div>
+      </fieldset>
+      <fieldset class="write-setting" id="settings-changes" data-settings-panel="changes" role="tabpanel" aria-labelledby="tab-changes" hidden>
+        <legend>Admin</legend>
+        <div id="adminWriteControls"><label class="check"><input name="allow_writes" type="checkbox">Allow the assistant to prepare changes</label><p class="hint">Every change still requires Confirm. File edits use a working branch; pull requests start as drafts. Proposals expire after 30 minutes.</p></div>
+        <section id="chatLimitSettings" hidden aria-labelledby="chatLimitTitle">
+          <h3 id="chatLimitTitle">Chat limits</h3>
+          <div class="settings-row">
+            <label>Parallel replies per workspace<input id="parallelChatLimit" form="chatLimitsForm" type="number" min="1" max="3" step="1" required></label>
+            <label>Recent turns sent as context<input id="chatHistoryLimit" form="chatLimitsForm" type="number" min="0" max="10" step="1" required></label>
+          </div>
+          <p class="hint">Changes apply to new requests. Your saved chats stay intact.</p>
+          <button id="saveChatLimits" form="chatLimitsForm" type="submit">Save chat limits</button>
+          <span id="chatLimitStatus" role="status"></span>
+        </section>
+        <div class="settings-admin-tools">
+          <button id="openAudit" type="button">Audit log</button>
+          <button id="openDiagnostics" type="button">Diagnostics</button>
+          <button id="openPerformance" type="button" hidden>Performance</button>
+          <button id="openMaintenance" type="button">Safe cleanup</button>
+          <button id="openAccess" type="button">Workspace access</button>
+          <button id="openVault" type="button">Private vault</button>
+          <button id="openFeedbackLog" type="button">Feedback</button>
+        </div>
+        <div class="admin-security"><h3>Sign-in security</h3><p id="otpStatus" class="hint">Authenticator OTP</p><button id="openOtpSetup" type="button">Set up OTP</button></div>
+      </fieldset>
+      <div class="dialog-footer"><span id="settingsStatus" role="status"></span><button id="saveConnection" class="primary" type="submit">Save AI connection</button></div>
+    </form>
+    <form id="chatLimitsForm"></form>
+  </dialog>
+  <dialog id="auditDialog"><div class="dialog-head"><h2>Audit log</h2><button class="close" data-close="auditDialog" aria-label="Close history">×</button></div><pre id="auditContent"></pre></dialog>
+  <dialog id="accessDialog" class="compact-dialog">
+    <div class="dialog-head"><h2>Workspace access</h2><button class="close" data-close="accessDialog" aria-label="Close access">×</button></div>
+    <p class="hint">Each user gets private chats and connections. Access expires after 30 days; production also requires their authenticator.</p>
+    <details><summary>Role permissions</summary><p class="hint">Everyone manages their own connections and records. Viewer / Reviewer: read and ask. Developer: reviewed external changes when enabled by Admin. Admin: roles, security and destructive changes. Every external change needs confirmation.</p></details>
+    <form id="accessForm"><label>Name<input id="accessName" required maxlength="80" placeholder="Person or demo audience"></label><label>Role<select id="accessRole"><option value="viewer">Viewer · read</option><option value="reviewer">Reviewer · read</option><option value="developer">Developer · read &amp; write</option></select></label><button class="primary" type="submit">Create access code</button></form>
+    <div id="newAccessCode" hidden><p class="hint">Shown once. Share this code and authenticator setup privately with the intended person.</p><code id="accessCodeValue" class="otp-secret"></code><button id="copyAccessCode" type="button">Copy code</button><img id="accessAuthenticatorQr" class="otp-qr" alt="User authenticator setup"><details><summary>Authenticator setup key</summary><code id="accessAuthenticatorSecret" class="otp-secret"></code></details></div>
+    <div id="accessGrantList"></div><p id="accessError" class="error" role="alert"></p>
+  </dialog>
+  <dialog id="feedbackDialog" class="compact-dialog">
+    <div class="dialog-head"><h2>How was this answer?</h2><button class="close" data-close="feedbackDialog" aria-label="Close feedback">×</button></div>
+    <form id="feedbackForm"><div class="record-tabs"><button id="feedbackPositive" type="button" aria-pressed="true">👍 Helpful</button><button id="feedbackNegative" type="button" aria-pressed="false">👎 Needs work</button></div><label>What stood out?<select id="feedbackCategory"><option value="helpful">Helpful answer</option><option value="accuracy">Accuracy</option><option value="clarity">Clarity</option><option value="missing_context">Missing context</option><option value="performance">Speed</option><option value="other">Other</option></select></label><label>Anything to add?<textarea id="feedbackComment" rows="3" maxlength="2000" placeholder="What worked, or what should improve?"></textarea></label><p class="hint">Saved locally for your workspace administrator. Avoid private information.</p><button class="primary" type="submit">Save feedback</button><button id="openMyFeedback" type="button">View feedback &amp; replies</button><p id="feedbackError" class="error" role="alert"></p></form>
+  </dialog>
+  <dialog id="vaultDialog">
+    <div class="dialog-head"><h2>Private vault</h2><button class="close" data-close="vaultDialog" aria-label="Close vault">×</button></div>
+    <p class="hint">Encrypted on this device. Values stay hidden until revealed. AI access is off by default.</p>
+    <p id="vaultLockStatus" class="hint">Locked</p>
+    <form id="vaultUnlockForm"><label><span id="vaultUnlockLabel">Workspace password</span><input id="vaultVerification" type="password" autocomplete="off" required maxlength="200"></label><button class="primary" type="submit">Unlock for 5 minutes</button></form>
+    <button id="lockVault" type="button" hidden>Lock now</button>
+    <div id="vaultEntries" class="knowledge-grid"></div>
+    <details id="vaultEditor"><summary>Add or replace an entry</summary><form id="vaultForm"><label>Name<input id="vaultName" required maxlength="100" autocomplete="off"></label><label>Secret value<input id="vaultValue" type="password" required maxlength="6000" autocomplete="new-password" spellcheck="false"></label><label class="check"><input id="vaultAiAccess" type="checkbox">Allow AI to read this entry when requested</label><p class="hint">AI-accessible values are sent to your selected provider. Keep passwords and API tokens private unless sharing is necessary. Saved answers redact vault values.</p><button class="primary" type="submit">Save entry</button></form></details>
+    <p id="vaultError" class="error" role="alert"></p>
+  </dialog>
+  <dialog id="otpDialog" class="compact-dialog">
+    <div class="dialog-head"><h2>Authenticator login</h2><button class="close" data-close="otpDialog" aria-label="Close OTP setup">×</button></div>
+    <form id="otpVerifyForm"><label><span id="otpVerifyLabel">Development password</span><input id="otpVerification" type="password" autocomplete="off" required maxlength="200"></label><button class="primary" type="submit">Continue</button></form>
+    <form id="otpPairForm" hidden>
+      <p class="hint">Scan with your authenticator app, then enter its code.</p>
+      <img id="otpQr" class="otp-qr" alt="Authenticator setup QR code">
+      <details><summary class="hint">Enter a setup key instead</summary><code id="otpSecret" class="otp-secret"></code></details>
+      <label>Authenticator code<input id="otpConfirmCode" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" placeholder="6-digit code" required></label>
+      <button class="primary" type="submit">Enable OTP login</button>
+    </form>
+    <div id="otpRecoveryPanel" hidden><p class="success">OTP login enabled.</p><p class="hint">Save these recovery codes privately. Each works once if you lose your authenticator.</p><pre id="otpRecoveryCodes"></pre><button id="downloadRecoveryCodes" type="button">Download codes</button><label class="check"><input id="savedRecoveryCodes" type="checkbox">I saved my recovery codes</label><button id="finishOtpSetup" class="primary" type="button" disabled>Done</button></div>
+    <p id="otpSetupError" class="error" role="alert"></p>
+  </dialog>
+  <dialog id="conversationIconDialog" class="compact-dialog">
+    <div class="dialog-head"><h2>Conversation icon</h2><button class="close" data-close="conversationIconDialog" aria-label="Close icon picker">×</button></div>
+    <form id="conversationIconForm">
+      <div class="record-tabs"><button id="emojiIconMode" type="button" aria-pressed="true">Emoji</button><button id="monogramIconMode" type="button" aria-pressed="false">Monogram</button></div>
+      <div id="emojiIconPanel"><div class="emoji-filters"><input id="emojiSearch" type="search" placeholder="Search emoji…" aria-label="Search emoji by name"><select id="emojiCategory" aria-label="Emoji topic"><option value="">All topics</option><option value="health">Health</option><option value="school">School</option><option value="office">Office</option><option value="food">Food</option><option value="flower">Flowers</option><option value="notes">Text &amp; notes</option><option value="book">Books</option><option value="travel">Transport</option><option value="sport">Sports</option><option value="pet">Pets</option></select></div><div id="conversationIconChoices" class="icon-choices"></div><p id="emojiSearchStatus" class="hint"></p></div>
+      <label><span id="conversationIconLabel">Emoji</span><input id="conversationIconValue" maxlength="16" placeholder="Paste an emoji, or choose above" aria-label="Conversation icon"></label>
+      <div id="monogramColourPanel" class="monogram-colour" hidden><label>Colour <input id="monogramColour" type="color" value="#79baff" aria-label="Monogram colour"></label><label class="checkbox-row"><input id="monogramThemeColour" type="checkbox" checked> Use theme colour</label></div>
+      <p id="conversationIconHint" class="hint">Leave blank to use the topic icon.</p><p id="conversationIconError" class="error" role="alert"></p>
+      <div class="conversation-action-buttons"><button id="automaticConversationIcon" type="button">Automatic</button><button type="submit" class="primary">Save icon</button></div>
+    </form>
+  </dialog>
+  <dialog id="menuDialog">
+    <div class="dialog-head"><h2>Workspace</h2><button class="close" data-close="menuDialog" aria-label="Close menu">×</button></div>
+    <div class="menu-actions"><button data-menu-action="newChat">New conversation</button><button data-menu-action="searchHistory">Search chats</button><button data-menu-action="newGroup">New project</button><button data-menu-action="openKnowledge">My Diary</button><button data-menu-action="openDocumentFormatter" hidden>Document formatter</button><button data-menu-action="openTodos">To-do</button><button data-menu-action="openUsage">Usage &amp; billing</button><button data-menu-action="openSettings">Connections & settings</button><button data-menu-action="archiveView">Archived chats</button><button data-menu-action="openChatRecycle" hidden>Recycle bin</button><button data-menu-action="openHelp">Help</button><button data-menu-action="logout">Sign out</button></div>
+    <nav id="mobileConversations" aria-label="Saved conversations"></nav>
+  </dialog>
+  <dialog id="offlineAIDialog" class="compact-dialog">
+    <div class="dialog-head"><h2>AI connection unavailable</h2><button id="closeOfflineAI" type="button" class="close" aria-label="Close offline AI">×</button></div>
+    <p id="offlineAIReason"></p>
+    <p id="offlineAIStatus" class="hint" role="status"></p>
+    <p class="hint">Local LLM runs on this laptop. Saved context may be stale; project services still need network/VPN.</p>
+    <div class="local-ai-actions"><button id="offlineAIConnections" type="button">Connections</button><button id="cancelOfflineAI" type="button">Cancel</button></div>
+  </dialog>
+  <dialog id="performanceDialog" class="performance-dialog">
+    <div class="dialog-head"><h2>Performance</h2><button class="close" data-close="performanceDialog" aria-label="Close performance">×</button></div>
+    <p id="performanceSample" class="hint"></p>
+    <p id="performanceBaselineSummary" class="hint" hidden></p>
+    <div id="performanceStats" class="performance-stats"></div>
+    <div class="performance-controls"><label>Compare with<select id="performanceBaseline"><option value="">Current sample</option></select></label><button id="refreshPerformance" type="button">Refresh</button><button id="removePerformanceBaseline" type="button" disabled>Remove baseline</button></div>
+    <table class="performance-table"><thead><tr><th>Section</th><th>Requests</th><th>p50 ms</th><th>p95 ms</th><th>Req/min</th><th>Errors / interrupted</th><th>p95 change</th></tr></thead><tbody id="performanceRows"></tbody></table>
+    <p id="performanceEmpty" class="hint" hidden>No measurements yet. Use the app, then refresh.</p>
+    <form id="performanceBaselineForm" class="performance-controls"><label>Baseline label<input id="performanceBaselineLabel" maxlength="80" placeholder="Before cache update" pattern="[A-Za-z0-9][A-Za-z0-9 ._-]{0,79}" required></label><button type="submit">Save measured baseline</button></form>
+    <p id="performanceNotice" class="hint"></p><p class="hint">p95 change needs five completed requests in both samples. CPU is cumulative; memory varies by platform.</p>
+    <p id="performanceError" class="error" role="alert"></p>
+  </dialog>
+  <dialog id="localEvidenceDialog">
+    <div class="dialog-head"><h2>Local evidence</h2><button class="close" data-close="localEvidenceDialog" aria-label="Close local evidence">×</button></div>
+    <p class="hint">Connect a repository or evidence folder. AiMate can read files, Git changes and verify hashes. Selected content goes to your chosen AI model when requested.</p>
+    <div id="localEvidenceSources" class="knowledge-cards"></div>
+    <form id="localEvidenceForm">
+      <label>Name<input id="localEvidenceName" maxlength="50" pattern="[A-Za-z0-9][A-Za-z0-9_-]*" required placeholder="dashboard"></label>
+      <label>Folder path<input id="localEvidencePath" maxlength="1024" required placeholder="C:\repo\my-project"></label>
+      <button class="primary" type="submit">Connect folder</button>
+    </form>
+    <p id="localEvidenceStatus" class="success" role="status"></p><p id="localEvidenceError" class="error" role="alert"></p>
+  </dialog>
+  <dialog id="reviewedSharingDialog" class="reviewed-sharing-dialog" aria-labelledby="reviewedSharingTitle">
+    <div class="dialog-head">
+      <h2 id="reviewedSharingTitle">Review before sharing</h2>
+      <button type="button" class="close" data-close="reviewedSharingDialog" aria-label="Close sharing preview">×</button>
+    </div>
+    <p class="hint">Remove anything private from the text below. Share the copy yourself in Teams, email, or another app. Copies shared outside AiMate cannot be revoked.</p>
+    <label for="reviewedSharingText">Text to share</label>
+    <textarea id="reviewedSharingText" rows="10" maxlength="120000" readonly></textarea>
+    <label class="check"><input type="checkbox" id="reviewedSharingConfirmed" disabled> I reviewed the final text.</label>
+    <div class="dialog-actions">
+      <button type="button" id="reviewedSharingDownload" disabled>Download text</button>
+      <button type="button" class="primary" id="reviewedSharingCopy" disabled>Copy text</button>
+    </div>
+    <p id="reviewedSharingStatus" class="hint" role="status"></p>
+  </dialog>
+</body>
+</html>

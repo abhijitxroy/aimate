@@ -8,9 +8,10 @@ ChatGPT Responses or Claude tool calling, SQLite and plain browser JavaScript.
 
 **[Try the public demo →](https://abhijitxroy.github.io/aimate/)**
 
-The public interface preview opens in your browser without an account or token.
-For fictional data and scripted answers, run the local demo below. Live AI and
-authorized project access use the local Python application.
+The public demo opens the AiMate console with sample projects, a sample chat,
+and scripted replies. Try asking about the sample build or adding a To-do.
+Changes reset on reload. Live AI and authorized project access use the local
+Python application.
 
 **[Set up real GitHub questions →](docs/live-setup.md)** — add AI access and one
 repository. Public GitHub repositories can be read without a token.
@@ -89,11 +90,9 @@ Stop the server and run `.\run.ps1` for live mode.
 
 ### GitHub Pages and hosting
 
-The root `index.html` and `assets/` contain the responsive landing page and
-browser-only demo. `.github/workflows/pages.yml` publishes only those files and
-the fictional `demo-data/` fixture to GitHub Pages. The browser demo uses
-in-memory state; it does not call the Python backend or exercise its validation
-and audit code. Reloading the page clears its sample changes.
+The GitHub Pages workflow publishes the console and the in-memory browser
+fixture from `pages/console/`. The [Pages guide](docs/pages-setup.md) explains
+the build and how to link to a separately hosted app.
 
 GitHub Pages cannot run this application's FastAPI server. Copying the local
 app's HTML to a root `index.html` will not make its `/api/*` endpoints work.

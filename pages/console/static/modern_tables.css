@@ -1,0 +1,48 @@
+/* Use one frame around each table, with only horizontal separators inside. */
+:where(.answer-table.answer-table-modern, .usage-scroll-table:has(> table), .usage-table:has(> table),
+       .performance-table, .final-review-reports table) {
+  --table-edge: color-mix(in srgb, var(--text) 17%, transparent);
+  --table-rule: color-mix(in srgb, var(--text) 10%, transparent);
+  --table-header: color-mix(in srgb, var(--text) 4%, transparent);
+}
+:is(.answer-table.answer-table-modern, .usage-scroll-table:has(> table), .usage-table:has(> table),
+    .performance-table, .final-review-reports table) {
+  border: 1px solid var(--table-edge);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--text) 1.5%, transparent);
+}
+.answer-table.answer-table-modern { margin: 16px 0; }
+:is(.performance-table, .final-review-reports table) {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  overflow: hidden;
+}
+.final-review-reports table { overflow-wrap: anywhere; }
+:root :is(.answer-table.answer-table-modern, .usage-scroll-table, .usage-table,
+          .performance-table, .final-review-reports table) :is(th, td) {
+  border: 0;
+  border-bottom: 1px solid var(--table-rule);
+  padding: 9px 12px;
+  text-align: start;
+  vertical-align: top;
+}
+:root :is(.answer-table.answer-table-modern, .usage-scroll-table, .usage-table,
+          .performance-table, .final-review-reports table) th {
+  background: var(--table-header);
+  border-bottom-color: var(--table-edge);
+}
+:root .answer-table.answer-table-modern :is(th, td) { padding-inline: 16px; line-height: 1.55; }
+:root .answer-table.answer-table-modern th { color: var(--text); font-weight: 650; min-width: 96px; }
+:root .answer-table.answer-table-modern tbody tr:nth-child(even) { background: transparent; }
+:root .answer-table.answer-table-modern tbody tr:hover { background: color-mix(in srgb, var(--text) 3%, transparent); }
+:root :is(.answer-table.answer-table-modern, .usage-scroll-table, .usage-table,
+          .performance-table, .final-review-reports table) tbody tr:last-child td { border-bottom: 0; }
+
+@media (forced-colors: active) {
+  :where(.answer-table.answer-table-modern, .usage-scroll-table:has(> table), .usage-table:has(> table),
+         .performance-table, .final-review-reports table) {
+    --table-edge: CanvasText;
+    --table-rule: GrayText;
+  }
+}

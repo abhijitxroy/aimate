@@ -1,0 +1,70 @@
+/* Overlay occupies the existing chat gutter, never the sidebar or composer. */
+main { position: relative; }
+.message-rail { position: absolute; left: 3px; width: 32px; z-index: 4; display: flex; flex-direction: column; justify-content: flex-start; align-items: center; }
+.message-rail[hidden], .message-rail-preview[hidden] { display: none; }
+.message-rail > button { display: grid; align-items: center; justify-items: start; flex: 1 1 0; min-height: 0; max-height: 10px; width: 32px; padding: 0; border: 0; border-radius: 3px; background: transparent; color: var(--muted); }
+.message-rail > button::after { content: ""; width: var(--rail-marker-width, 4px); height: 1px; background: currentColor; opacity: var(--rail-marker-opacity, .45); transition: width .15s, opacity .15s; }
+.message-rail > button:hover::after, .message-rail > button:focus-visible::after,
+.message-rail > button[aria-current="true"]::after { width: var(--rail-marker-width, 8px); opacity: 1; color: var(--accent); }
+.message-rail > button.pinned::after { height: 2px; opacity: 1; background: var(--accent); }
+.message-rail-preview { position: fixed; z-index: 70; padding: 11px 13px; border: 1px solid var(--line); border-radius: 13px; color: var(--text); background: var(--panel); box-shadow: 0 8px 30px #0004; }
+.message-rail-preview > div { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.message-rail-preview strong { font-size: 11px; }
+.message-rail-preview p { margin: 6px 0 0; max-height: 160px; overflow: hidden; font-size: 11px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--muted); }
+.message-rail-bookmark { display: grid; place-items: center; padding: 2px; border: 0; background: transparent; color: var(--muted); }
+.message-rail-bookmark[aria-pressed="true"] { color: var(--accent); background: color-mix(in srgb, var(--accent) 16%, var(--panel)); border-radius: 4px; }
+.message-rail-bookmark[aria-pressed="true"] svg { fill: currentColor; }
+.composer-wrap:has(> .message-quick-navigation:not([hidden])) {
+  --quick-nav-size: 32px;
+  --quick-nav-inset: max(10px, env(safe-area-inset-right));
+  --quick-nav-gutter: calc(var(--quick-nav-size) + var(--quick-nav-inset) + 7px);
+  padding-right: max(var(--quick-nav-gutter), (100% - 860px) / 2);
+}
+html[data-chat-width="wide"] .composer-wrap:has(> .message-quick-navigation:not([hidden])) {
+  padding-right: max(var(--quick-nav-gutter), (100% - 1440px) / 2);
+}
+.message-quick-navigation {
+  position: fixed;
+  right: var(--quick-nav-inset);
+  bottom: max(10px, env(safe-area-inset-bottom));
+  z-index: 5; display: flex; flex-direction: column; gap: 4px;
+}
+.composer-is-expanded .message-quick-navigation { visibility: hidden; }
+.message-quick-navigation[hidden], .message-quick-pins[hidden] { display: none; }
+#messageQuickNavigation > button {
+  --quick-icon: var(--text);
+  display: grid; place-items: center;
+  width: var(--quick-nav-size); height: var(--quick-nav-size); padding: 0;
+  border: 1px solid color-mix(in srgb, var(--quick-icon) 22%, transparent);
+  border-radius: 10px;
+  color: var(--quick-icon);
+  background: linear-gradient(155deg, color-mix(in srgb, var(--quick-icon) 12%, transparent),
+    color-mix(in srgb, var(--panel) 40%, transparent) 75%);
+  box-shadow: inset 0 1px 0 #ffffff16, 0 2px 7px #0002;
+  backdrop-filter: blur(10px);
+}
+#messageQuickNavigation > button[hidden] { display: none; }
+#messageQuickNavigation > button:disabled { opacity: .36; cursor: default; box-shadow: none; }
+#messageQuickNavigation > button:enabled:is(:hover, [aria-expanded="true"]) {
+  border-color: color-mix(in srgb, var(--quick-icon) 52%, transparent);
+  box-shadow: inset 0 1px 0 #ffffff26, 0 2px 9px #0003;
+}
+#messageQuickNavigation > .quick-bookmarks:enabled { --quick-icon: var(--success, #55e9a1); }
+#messageQuickNavigation > .quick-bookmarks:enabled svg {
+  fill: color-mix(in srgb, currentColor 20%, transparent);
+}
+.message-quick-pins {
+  position: absolute; right: 0; bottom: calc(100% + 8px); overflow: auto;
+  width: min(320px, calc(100vw - var(--quick-nav-inset) - 12px)); max-height: min(300px, 48dvh);
+  border: 1px solid var(--line); border-radius: 12px; background: var(--panel);
+  padding: 6px; box-shadow: 0 8px 24px #0005;
+}
+.message-quick-pins > button {
+  display: grid; gap: 3px; width: 100%; padding: 8px; border: 0;
+  text-align: left; background: transparent; overflow-wrap: anywhere;
+}
+.message-quick-pins > button:hover { background: color-mix(in srgb, var(--accent) 12%, transparent); }
+.message-quick-pins strong { font-size: .8em; }
+.message-quick-pins :is(span, p) { color: var(--muted); }
+@media (max-width: 760px) { .message-rail, .message-rail-preview { display: none; } }
+@media (prefers-reduced-motion: reduce) { .message-rail > button::after { transition: none; } }

@@ -1,0 +1,134 @@
+/* The working text carries the sheen while the live region keeps its plain label. */
+.activity[data-flow-state] {
+  --activity-color: light-dark(#006c80, #66e5f3);
+  --activity-tide: color-mix(in srgb, var(--activity-color) 55%, var(--text));
+  --activity-tint: color-mix(in srgb, var(--activity-color) 38%, var(--text));
+  --activity-ink: color-mix(in srgb, var(--activity-tint) 68%, transparent);
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: max(12px, calc(var(--aimate-chat-text-size, var(--aimate-text-size, 14px)) - 2px));
+  font-weight: 500;
+  line-height: 1.45;
+  color: var(--activity-ink);
+}
+
+.live-activity-row { display: flex; align-items: center; min-width: 0; gap: 4px; }
+.live-activity-row > .activity { flex: 1; min-width: 0; }
+.activity[data-live], .activity[data-live] .activity-label {
+  min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+}
+.activity[data-live][data-flow-state="working"] {
+  --activity-color: light-dark(#665e51, #ad9f85);
+  --activity-ink: color-mix(in srgb, var(--activity-color) 78%, var(--muted));
+  --activity-tint: color-mix(in srgb, var(--activity-color) 28%, var(--text));
+  font-family: "Courier Prime", ui-monospace, Consolas, monospace;
+  font-size: 12px; font-weight: 500; gap: 6px;
+}
+.activity[data-live] .activity-lab { flex-basis: 16px; inline-size: 16px; block-size: 16px; stroke-width: 1.8; }
+#liveActivityToggle:not([hidden]) {
+  display: grid; place-items: center; flex: none; inline-size: 24px; block-size: 24px;
+  padding: 3px; border-color: transparent; background: transparent; color: var(--muted);
+}
+#liveActivityToggle:hover, #liveActivityToggle:focus-visible { color: var(--accent); }
+#liveActivityToggle svg { width: 14px; height: 14px; }
+#liveActivityToggle[aria-expanded="true"] svg { transform: rotate(90deg); }
+.evidence-live:not([open]), .evidence-live > summary,
+.evidence-live:has(> :not(summary, .live-activity-waiting)) > .live-activity-waiting { display: none; }
+.live-activity-waiting { color: var(--muted); }
+
+/* Announce completion in the live region without displaying it. */
+.activity[data-flow-state="complete"] { clip-path: inset(50%); }
+
+/* A themed highlight stays readable in both light and dark palettes. */
+.activity[data-flow-phase="searching"] { --activity-color: light-dark(#176c43, #6aeda0); }
+.activity[data-flow-phase="thinking"] { --activity-color: light-dark(#6646a7, #bfa6ff); }
+.activity[data-flow-phase="answering"] { --activity-color: light-dark(#964058, #ffa2b1); }
+.activity[data-flow-phase="preparing"] { --activity-color: light-dark(#884d06, #ffbe68); }
+
+.activity-lab {
+  flex: 0 0 26px;
+  inline-size: 26px;
+  block-size: 26px;
+  pointer-events: none;
+  color: var(--activity-color);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.35;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.activity-glass { fill: color-mix(in srgb, currentColor 13%, transparent); }
+.activity-liquid { fill: color-mix(in srgb, currentColor 72%, transparent); stroke: none; }
+.activity-face { stroke: var(--bg); stroke-width: 1.35; }
+.activity-bubble { fill: var(--activity-tide); stroke: none; opacity: 0.82; }
+.activity-vessel, .activity-gesture { transform-box: fill-box; transform-origin: center; }
+
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  .ui-motion .activity-vessel { animation: activity-vessel-rock 3.8s ease-in-out infinite; }
+  .ui-motion [data-flow-phase="searching"] .activity-vessel { --activity-sway: 7deg; }
+  .ui-motion [data-flow-phase="thinking"] .activity-vessel { --activity-sway: 5deg; animation-duration: 4.8s; }
+  .ui-motion [data-flow-phase="answering"] .activity-vessel { animation: activity-bob 3.4s ease-in-out infinite; }
+  .ui-motion [data-flow-phase="preparing"] .activity-vessel { --activity-sway: -12deg; }
+  .ui-motion .activity-bubble { animation: activity-bubble-rise 3.6s ease-in-out infinite; }
+  .ui-motion .activity-bubble + .activity-bubble { animation-delay: -1.6s; }
+  .ui-motion [data-flow-phase="searching"] .activity-gesture { animation: activity-scan 3.8s ease-in-out infinite; }
+  .ui-motion [data-flow-phase="thinking"] .activity-gesture { animation: activity-think 4.8s ease-in-out infinite; }
+  .ui-motion :is([data-flow-phase="answering"], [data-flow-phase="preparing"]) .activity-gesture {
+    animation: activity-spark 4s ease-in-out infinite;
+  }
+}
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  @supports (background-clip: text) {
+    .ui-motion .activity[data-flow-state="working"] .activity-label {
+      min-inline-size: 0;
+      background-image: linear-gradient(105deg,
+        var(--activity-ink) 38%,
+        color-mix(in srgb, var(--activity-ink) 80%, var(--activity-tide)) 45%,
+        color-mix(in srgb, var(--activity-tint) 90%, transparent) 50%,
+        color-mix(in srgb, var(--activity-ink) 80%, var(--activity-tide)) 55%,
+        var(--activity-ink) 62%);
+      background-size: 260% 100%;
+      background-clip: text;
+      color: transparent;
+      animation: activity-text-sheen 6s ease-in-out infinite;
+    }
+  }
+}
+@keyframes activity-text-sheen {
+  0%, 12% { background-position: 100% 50%; }
+  78%, 100% { background-position: 0% 50%; }
+}
+@keyframes activity-vessel-rock {
+  0%, 100% { transform: translateY(0) rotate(0); }
+  38% { transform: translateY(-2px) rotate(var(--activity-sway, -13deg)); }
+  67% { transform: translateY(-.7px) rotate(3deg); }
+}
+@keyframes activity-bubble-rise {
+  0%, 72%, 100% { transform: translateY(0); opacity: 0; }
+  18% { opacity: 0.9; }
+  66% { transform: translateY(-6px); opacity: 0; }
+}
+
+@keyframes activity-scan {
+  0%, 100% { transform: translate(0, 0); }
+  45%, 60% { transform: translate(-3px, 2px); }
+}
+@keyframes activity-think {
+  0%, 100% { transform: translateY(0); opacity: .45; }
+  45%, 65% { transform: translateY(-1.5px); opacity: 1; }
+}
+@keyframes activity-bob {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-2px) rotate(-4deg); }
+}
+@keyframes activity-spark {
+  0%, 100% { opacity: .4; transform: scale(.94); }
+  40%, 56% { opacity: 1; transform: scale(1.08); }
+}
+@media (forced-colors: active) {
+  .activity[data-flow-state], .activity-lab { color: CanvasText; }
+  .activity-liquid { fill: Highlight; }
+  .activity-face { stroke: HighlightText; }
+  .activity-bubble { fill: CanvasText; }
+}
