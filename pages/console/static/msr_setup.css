@@ -1,0 +1,53 @@
+:is(#msrSetupDialog, #msrDatesDialog) {
+  width: min(38rem, calc(100vw - 1.5rem));
+  max-height: calc(100dvh - 1.5rem);
+}
+
+:is(#msrSetupDialog, #msrDatesDialog) :is(form, fieldset, label) {
+  display: grid;
+  gap: .55rem;
+}
+
+:is(#msrSetupDialog, #msrDatesDialog) [hidden] { display: none; }
+#msrSetupDialog .msr-reference-review:not([hidden]) {
+  display: grid;
+  gap: .55rem;
+}
+#msrSetupDialog textarea { resize: vertical; }
+#msrSetupDialog .hint { margin: 0; }
+
+#msrSetupDialog :is(.msr-weekdays, .msr-weekdays label, .msr-calendar-confirm) {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .5rem;
+}
+
+#msrSetupDialog input[type="checkbox"] {
+  width: auto;
+  margin: 0;
+}
+
+.msr-setup-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: .55rem;
+}
+
+#msrDatesDialog :is([data-planning-choices], [data-planning-choices] > div > div):not([hidden]) {
+  display: grid;
+  gap: .45rem;
+}
+
+#msrDatesDialog [data-planning-choices] label {
+  display: flex;
+  align-items: start;
+  gap: .5rem;
+  overflow-wrap: anywhere;
+}
+
+#msrDatesDialog [data-planning-choices] input[type="checkbox"] {
+  width: auto;
+}

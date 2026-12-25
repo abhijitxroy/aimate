@@ -1,20 +1,20 @@
 # AiMate on GitHub Pages
 
-Pages opens the same frontend as the Python app. It includes the navy, beige
-and Alienware themes, conversations, My Diary, To-do, settings and attachments.
-The Pages preview keeps records only until the page reloads. It has no live AI,
-service connections, credentials or shared chat history.
+Pages opens the AiMate console with sample projects, conversations, My Diary and
+To-do items. Try a question about the sample build or ask AiMate to add a To-do.
+The browser demo uses scripted replies and resets sample records on reload.
+The connection badges and System Monitor show sample values. Live AI and service
+access require a separate AiMate installation.
 
 ## Build
 
 ```powershell
-python tools/build_pages.py --index-only
 python tools/build_pages.py
 ```
 
-The first command updates the root `index.html` from `app/static/index.html`.
-The second creates a clean `_site` artifact containing only the frontend and
-Pages bootstrap. Use an empty output directory.
+The build copies the console from `pages/console/` to a clean `_site` artifact.
+The console uses its own browser fixture in `pages/console/demo.js`, while the
+installed Python app serves `app/static/`. Use an empty output directory.
 
 ## Live backend
 

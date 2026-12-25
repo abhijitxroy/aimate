@@ -1,0 +1,82 @@
+/* Final Review reuses the conversation's font, surfaces, links and Markdown. */
+:root #messages .message .body.final-review-answer {
+  max-inline-size: 76ch;
+  min-inline-size: 0;
+  font-size: max(15px, var(--aimate-chat-text-size, var(--aimate-text-size, 15px)));
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+:root #messages .message .body.final-review-answer > h2 {
+  margin-block: 0 .65em;
+  font-size: 1.5em;
+  line-height: 1.25;
+}
+:root #messages .message .body.final-review-answer > h3 {
+  margin-block: 1.5em .45em;
+  font-size: 1.17em;
+  line-height: 1.35;
+}
+.final-review-answer > :is(p, ul, ol) { margin-block: 0 .8em; }
+.final-review-answer li + li { margin-block-start: .3em; }
+.final-review-answer strong { font-weight: 600; }
+.final-review-decision {
+  padding: .55em .85em;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--text) 3%, transparent);
+}
+.final-review-answer .final-review-decision p { margin: 0; }
+.final-review-answer .final-review-decision p + p {
+  border-block-start: 1px solid var(--line);
+  margin-block-start: .45em;
+  padding-block-start: .45em;
+}
+.final-review-answer .final-review-decision strong { margin-inline-end: .4em; }
+.final-review-answer .final-review-finding {
+  border-block-start: 1px solid var(--line);
+  padding-block-start: .75em;
+  margin-block: 1em .4em;
+  font-size: 1em;
+}
+.final-review-answer :is(.final-review-source, .final-review-reports),
+.final-review-reports > details {
+  margin-block: .7em;
+  padding-block: .4em;
+  border-block-start: 1px solid var(--line);
+}
+:is(.final-review-source, .final-review-reports) summary {
+  color: var(--text);
+  cursor: pointer;
+  padding-block: .2em;
+  font-size: .92em;
+  font-weight: 550;
+}
+:is(.final-review-source, .final-review-reports) summary:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.final-review-reports > details { margin-inline-start: .75em; }
+.final-review-reports details > div { padding-block: .45em; }
+.final-review-reports :is(th, td) { overflow-wrap: anywhere; }
+:root #messages .message .body.final-review-answer :is(.answer-table table, .final-review-reports table) {
+  width: 100%;
+  table-layout: fixed;
+  font-size: .9em;
+}
+:root .final-review-answer :is(.answer-table, .final-review-reports) :is(th, td) {
+  min-width: 0;
+  padding: .55em .7em;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.final-review-answer .answer-table th:first-child { width: 43%; }
+.final-review-answer .answer-table [class^="answer-tone-"] { white-space: normal; }
+.body.final-review-answer > .answer-conclusion {
+  margin-block: 1.5em 0;
+  padding: .8em 0 0;
+  background: transparent;
+  border: 0;
+  border-block-start: 1px solid var(--line);
+  border-radius: 0;
+  box-shadow: none;
+}

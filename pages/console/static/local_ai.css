@@ -1,0 +1,6 @@
+#localAISettings { margin: 12px 0; border-top: 1px solid var(--line); padding-top: 12px; }
+.local-ai-actions { display: flex; gap: 8px; flex-wrap: wrap; margin: 8px 0; }
+#settings-ai.local-connection [data-connection-summary="ai"],
+#settings-ai.local-connection .ai-connection-context,
+#settings-ai.local-connection #test-ai { display: none; }
+#settings-ai.local-connection #localAISettings { border-top: 0; padding-top: 0; margin-top: 0; }

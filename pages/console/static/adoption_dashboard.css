@@ -1,0 +1,78 @@
+.adoption-dashboard {
+  width: min(1180px, calc(100vw - 32px));
+  max-width: none;
+  max-height: calc(100dvh - 32px);
+  padding: clamp(14px, 2.5vw, 28px);
+  color: var(--text);
+  background: var(--bg);
+}
+.adoption-dashboard .dialog-head { margin-bottom: 16px; }
+.adoption-dashboard .dialog-head h2 { font-size: clamp(1.18rem, 2vw, 1.55rem); }
+.adoption-dashboard [hidden] { display: none !important; }
+.adoption-dashboard :is(h3, p) { margin: 0; }
+.adoption-dashboard h3 { margin-bottom: 5px; font-size: 1.05rem; }
+.adoption-tabs, .adoption-pager, .adoption-filters {
+  display: flex;
+  align-items: end;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.adoption-tabs { margin-bottom: 16px; }
+.adoption-tabs button[aria-pressed="true"] {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 10%, var(--panel));
+}
+.adoption-filters label { display: grid; gap: 4px; margin: 0; font-size: .8rem; }
+.adoption-filters :is(input, select) { width: auto; max-width: 100%; }
+.adoption-status { padding-block: 9px; color: var(--muted); font-size: .8rem; }
+.adoption-content { display: grid; gap: 16px; }
+.adoption-cards, .adoption-grid { display: grid; gap: 12px; }
+.adoption-cards { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.adoption-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.adoption-kpi {
+  display: grid;
+  gap: 3px;
+  padding: 9px 12px;
+  border-inline-start: 2px solid var(--line);
+}
+.adoption-kpi > strong { font-size: clamp(1rem, 2vw, 1.32rem); font-variant-numeric: tabular-nums; }
+.adoption-dashboard :is(.hint, .adoption-kpi small, .adoption-chart-labels) { color: var(--muted); font-size: .8rem; }
+.adoption-section {
+  min-width: 0;
+  padding: 13px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--panel) 44%, var(--bg));
+}
+.adoption-section > * + * { margin-block-start: 9px; }
+.adoption-chart { display: block; width: 100%; min-height: 83px; overflow: visible; }
+.adoption-chart-labels { display: flex; justify-content: space-between; gap: 8px; }
+.adoption-chart .chart-grid { stroke: var(--line); fill: none; vector-effect: non-scaling-stroke; }
+.adoption-chart .chart-line { stroke: var(--accent); fill: none; stroke-width: 2; vector-effect: non-scaling-stroke; }
+.adoption-chart .chart-mark { fill: var(--accent); }
+.adoption-distribution { display: grid; align-items: center; grid-template-columns: minmax(80px, 125px) minmax(0, 1fr); gap: 12px; }
+.adoption-donut { width: 100%; }
+.adoption-donut .chart-ring { fill: none; stroke: var(--line); stroke-width: 13; }
+.adoption-legend { margin: 0; padding: 0; list-style: none; }
+.adoption-legend li { display: grid; align-items: center; grid-template-columns: 10px 1fr auto; gap: 5px; font-size: .8rem; }
+.adoption-bars { display: grid; gap: 9px; }
+.adoption-bar { display: grid; grid-template-columns: 1fr auto; gap: 3px 9px; align-items: baseline; font-size: .85rem; }
+.adoption-bar strong { font-weight: 500; color: var(--muted); }
+.adoption-bar progress { grid-column: 1 / -1; width: 100%; height: 5px; accent-color: var(--accent); }
+.adoption-bar button, .adoption-table td button { text-align: start; padding: 0; color: var(--accent); background: none; border: 0; }
+.adoption-table { max-width: 100%; overflow-x: auto; }
+.adoption-table table { width: 100%; border-collapse: collapse; font-size: .84rem; }
+.adoption-table :is(th, td) { text-align: start; padding: 7px; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+.adoption-table th { color: var(--muted); white-space: nowrap; }
+.adoption-pager { justify-content: space-between; align-items: center; }
+@media (max-width: 760px) {
+  .adoption-grid { grid-template-columns: 1fr; }
+  .adoption-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 440px) {
+  .adoption-dashboard { width: calc(100vw - 16px); }
+  .adoption-distribution { grid-template-columns: 1fr; }
+  .adoption-donut { max-width: 88px; }
+  .adoption-bar { grid-template-columns: 1fr; }
+}

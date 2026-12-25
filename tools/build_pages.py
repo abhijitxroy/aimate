@@ -4,6 +4,7 @@ import shutil
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+CONSOLE = ROOT / "pages/console"
 
 
 def pages_html():
@@ -24,9 +25,11 @@ def build(destination):
     if destination.exists() and any(destination.iterdir()):
         raise ValueError("The build directory must be empty to prevent publishing unrelated files.")
     destination.mkdir(parents=True, exist_ok=True)
-    (destination / "index.html").write_text(pages_html(), encoding="utf-8")
-    shutil.copytree(ROOT / "app/static", destination / "app/static", dirs_exist_ok=True)
-    shutil.copytree(ROOT / "pages", destination / "pages", dirs_exist_ok=True)
+    shutil.copy2(CONSOLE / "index.html", destination / "index.html")
+    console = destination / "pages/console"
+    shutil.copytree(CONSOLE / "static", console / "static")
+    shutil.copy2(CONSOLE / "demo.js", console / "demo.js")
+    shutil.copy2(ROOT / "pages/config.js", destination / "pages/config.js")
     (destination / ".nojekyll").touch()
 
 

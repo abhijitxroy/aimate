@@ -1,0 +1,26 @@
+.conversation-link[draggable="true"] { cursor: grab; }
+.conversation-link[draggable="true"]:active { cursor: grabbing; }
+
+#conversations .chat-drop-active {
+  outline: 1px solid var(--accent);
+  outline-offset: -1px;
+  border-radius: 8px;
+  box-shadow: inset 0 0 12px color-mix(in srgb, var(--accent) 24%, transparent);
+}
+
+#conversations:has(.chat-drop-standalone) { position: relative; }
+
+.chat-drop-standalone {
+  display: none;
+  position: absolute;
+  inset: auto 6px 6px;
+  z-index: 1;
+  background: var(--panel);
+  border: 1px dashed var(--line);
+  border-radius: 8px;
+  padding: 7px 9px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+:root[data-chat-dragging="project"] .chat-drop-standalone { display: block; }

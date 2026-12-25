@@ -1,0 +1,129 @@
+/* Matte Black keeps the existing theme key for saved preferences. */
+.theme-preview.pure-black-glass { background: #000; border-color: #373737; }
+.theme-preview.pure-black-glass i { background: #171717; }
+.theme-preview.pure-black-glass b { background: #222; border: 1px solid #575757; }
+@media (max-width: 470px) {
+  .theme-options:has([data-theme-choice="pure-black-glass"]) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+:root[data-theme="pure-black-glass"] {
+  color-scheme: dark;
+  --glass-pane: var(--panel);
+  --glass-sidebar: #0c0c0c;
+  --glass-control: #1a1a1a;
+  --glass-sheen: none;
+  --glass-glint: transparent;
+  --glass-shadow: 0 14px 36px #0007;
+  --black-field: #0d0d0d;
+  --black-hover: #252525;
+}
+:root[data-theme="pure-black-glass"] body { background: var(--bg); }
+:root[data-theme="pure-black-glass"] main > header { background: var(--bg); }
+:root[data-theme="pure-black-glass"] :is(.workspace-briefing, .knowledge-card, .body .answer-callout) {
+  background: var(--panel);
+}
+:root[data-theme="pure-black-glass"] :is(.conversation-row.active, .sidebar nav button.active, .usage-table tr:hover, .answer-table tbody tr:hover) {
+  background: var(--black-hover);
+}
+:root[data-theme="pure-black-glass"] :is(.body th, .answer-table tbody tr:nth-child(even):not(:hover)) { background: var(--glass-control); }
+:where(:root[data-theme="pure-black-glass"]) button { background: var(--glass-control); }
+:where(:root[data-theme="pure-black-glass"]) button:hover { background: var(--black-hover); }
+:where(:root[data-theme="pure-black-glass"]) :is(input, textarea, select) { background-color: var(--black-field); }
+:root[data-theme="pure-black-glass"] :is(input, textarea)::placeholder { color: var(--muted); opacity: 1; }
+:root[data-theme="pure-black-glass"] :is(option, optgroup) { color: var(--text); background: var(--panel); }
+:root[data-theme="pure-black-glass"] :is(.sidebar-tools > button, .archive-view, .history-search-button) { background: transparent; }
+:root[data-theme="pure-black-glass"] :is(.sidebar-tools > button:hover, .conversation-group > summary:hover, .conversation-row:hover) { background: var(--glass-control); }
+:root[data-theme="pure-black-glass"] :is(.conversation-row, .record-tabs, .suggestions button, .attachment-card, .model-info > summary) {
+  background: var(--glass-control);
+  border-color: var(--line);
+}
+:root[data-theme="pure-black-glass"] :is(.theme-option[aria-pressed="true"], .settings-tabs [aria-selected="true"]) {
+  background: color-mix(in srgb, var(--accent) 9%, var(--panel));
+  border-color: var(--accent);
+}
+:root[data-theme="pure-black-glass"] :is(.record-tabs button[aria-pressed="true"], #knowledgeList button.active) {
+  background: color-mix(in srgb, var(--accent) 14%, var(--glass-control));
+  color: var(--accent);
+}
+:root[data-theme="pure-black-glass"] :is(.message-label, .knowledge-card h3, .todo-label strong) { color: var(--text); }
+:root[data-theme="pure-black-glass"] #chatForm :is(textarea, .cm-editor, .cm-content) { background: transparent; }
+:root[data-theme="pure-black-glass"] #chatForm :is(#modelMode, #analysisStyle) { background-color: var(--black-field); }
+:root[data-theme="pure-black-glass"] #chatForm.composer:focus-within { border-color: color-mix(in srgb, var(--accent) 65%, var(--line)); }
+:root[data-theme="pure-black-glass"] :is(.body pre, .body code, .action-card pre, .chart-track) { background: var(--black-field); }
+:root[data-theme="pure-black-glass"] :is(.body .answer-code, .knowledge-value .answer-code, .action-card, .metric-card, .answer-chart, .answer-choices, .usage-card) {
+  background: var(--glass-control);
+}
+:root[data-theme="pure-black-glass"] :is(.body pre code, .body .answer-code pre) { background: transparent; }
+:root[data-theme="pure-black-glass"] .weekly-usage-badge { background: transparent; }
+
+@media (max-width: 470px) {
+  :root[data-theme="pure-black-glass"] #chatForm .composer-tools { flex-wrap: wrap; }
+  :root[data-theme="pure-black-glass"] #chatForm .composer-tools > :is(#modelMode, #analysisStyle) {
+    flex: 1 1 calc((100% - 8px) / 2);
+    max-width: none;
+    text-overflow: ellipsis;
+  }
+  :root[data-theme="pure-black-glass"] #chatForm #send { align-self: end; }
+}
+
+@media screen and (forced-colors: none) {
+  /* Keep a single text pigment even when a component sets its own color. */
+  :root[data-theme="pure-black-glass"] {
+    -webkit-text-fill-color: var(--text);
+    accent-color: var(--text);
+  }
+  :root[data-theme="pure-black-glass"] :is(input, textarea)::placeholder { -webkit-text-fill-color: var(--text); }
+  :root[data-theme="pure-black-glass"] :is(input, textarea, [contenteditable]) { caret-color: var(--text); }
+  :root[data-theme="pure-black-glass"] :is(li, summary)::marker { color: var(--text); }
+  :where(:root[data-theme="pure-black-glass"]) :is(.body, .knowledge-value) a { text-decoration: underline; }
+  :root[data-theme="pure-black-glass"] svg text { fill: var(--text); }
+
+  /* Existing controls draw their outlines or solid glyphs with currentColor. */
+  :root[data-theme="pure-black-glass"] svg:is([aria-hidden="true"], [fill="currentColor"], [stroke="currentColor"]) {
+    color: var(--text) !important;
+  }
+  :root[data-theme="pure-black-glass"] :is(.brand-mark, .sidebar-toggle-logo, .welcome-icon) {
+    content: url("graphite_mark.svg");
+  }
+  :root[data-theme="pure-black-glass"] .conversation-emoji { filter: grayscale(1); }
+  :root[data-theme="pure-black-glass"] input::-webkit-calendar-picker-indicator { filter: brightness(0) invert(58%); }
+  :root[data-theme="pure-black-glass"] #utilitiesDialog .utility-preference input:checked { color: var(--text); }
+  :root[data-theme="pure-black-glass"] [data-state] { --signal: var(--text); }
+  :root[data-theme="pure-black-glass"] .connection-dot:is([data-state="failed"], [data-state="checking"]) {
+    background: transparent;
+    outline: 1px solid var(--text);
+    outline-offset: -1px;
+  }
+  :root[data-theme="pure-black-glass"] .connection-dot[data-state="checking"] { outline-style: dashed; }
+  :root[data-theme="pure-black-glass"] .connection-dot[data-state="partial"] { border-radius: 1px; rotate: 45deg; }
+  :root[data-theme="pure-black-glass"] .connection-dot:is([data-state="unchecked"], [data-state="simulated"]) { opacity: .45; }
+  :root[data-theme="pure-black-glass"] select:not([multiple], [size]),
+  :root[data-theme="pure-black-glass"] #chatForm :is(#modelMode, #analysisStyle) {
+    appearance: none;
+    padding-inline-end: 24px;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='m2 4 4 4 4-4' fill='none' stroke='%23949494' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+    background-position: right 7px center;
+    background-repeat: no-repeat;
+    background-size: 12px;
+  }
+
+  :root[data-theme="pure-black-glass"] .primary:not(#send, .danger-button) {
+    color: var(--text);
+    background: var(--glass-control);
+    border-color: var(--glass-rim);
+  }
+  :root[data-theme="pure-black-glass"] .primary:not(#send, .danger-button):enabled:hover {
+    background: var(--black-hover);
+    border-color: var(--accent);
+  }
+  :root[data-theme="pure-black-glass"] #send.primary {
+    color: var(--text);
+    background: var(--glass-control);
+    border-color: var(--glass-rim);
+    box-shadow: none;
+  }
+  :root[data-theme="pure-black-glass"] #send.primary[type="submit"]::before { background: var(--black-hover); box-shadow: none; }
+  :root[data-theme="pure-black-glass"] #send.primary[type="submit"]:enabled:hover { color: var(--accent); border-color: var(--accent); }
+  :root[data-theme="pure-black-glass"] #send.primary[type="submit"]:enabled:hover .ask-icon { filter: none; }
+  :root[data-theme="pure-black-glass"] #send.primary[type="button"]:enabled:hover { filter: none; background: var(--black-hover); }
+}

@@ -1,0 +1,48 @@
+.composer-glow-ready { position: relative; --composer-activity-color: #ff5874; }
+:root[data-theme="beige"] .composer-glow-ready { --composer-activity-color: #d52253; }
+.composer-generating::after {
+  content: ""; position: absolute; inset: -1px; pointer-events: none;
+  border-radius: inherit; border: 1px solid var(--composer-activity-color);
+  box-shadow: 0 0 10px color-mix(in srgb, var(--composer-activity-color) 45%, transparent),
+    inset 0 0 4px color-mix(in srgb, var(--composer-activity-color) 16%, transparent);
+  z-index: 2; opacity: .9; animation: composer-reply-glow 4.4s ease-in-out infinite;
+}
+/* Two soft beats, then a quiet pause. No size change or flashing to darkness. */
+@keyframes composer-reply-glow {
+  0%, 43%, 100% { opacity: .78; }
+  14% { opacity: 1; }
+  23% { opacity: .84; }
+  31% { opacity: .96; }
+}
+.composer-heartbeat {
+  display: none; position: absolute; top: -16px; left: -16px;
+  width: calc(100% + 32px); height: calc(100% + 32px);
+  overflow: visible; pointer-events: none; z-index: 3;
+  color: var(--composer-activity-color);
+}
+.composer-generating .composer-heartbeat { display: block; }
+.composer-heartbeat path {
+  fill: none; stroke-width: 2;
+  stroke-linecap: round; stroke-linejoin: round;
+}
+.heartbeat-trace { filter: drop-shadow(0 0 3px currentColor); }
+.composer-heartbeat stop { stop-color: currentColor; }
+.composer-heartbeat .heartbeat-highlight { stop-color: color-mix(in srgb, currentColor 82%, white); }
+.composer-glow-preferences {
+  display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap;
+  gap: 12px 20px; margin-top: 18px; padding: 12px;
+  border: 1px solid var(--line); border-radius: 12px;
+}
+.composer-glow-setting { flex-direction: row; align-items: flex-start; gap: 9px; cursor: pointer; }
+.composer-glow-setting input {
+  flex: none; width: 16px; height: 16px; margin: 2px 0 0; accent-color: var(--accent);
+}
+.composer-glow-setting strong { display: block; font-size: 13px; font-weight: 500; }
+.composer-glow-setting small { display: block; font-size: 11px; color: var(--muted); margin-top: 4px; }
+.composer-glow-colour { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; font-size: 12px; }
+.composer-glow-colour input { width: 32px; height: 28px; padding: 2px; cursor: pointer; }
+.composer-glow-colour button { padding: 5px 9px; font-size: 11px; }
+@media (prefers-reduced-motion: reduce) {
+  .composer-generating::after { animation: none; opacity: .9; }
+  .heartbeat-trace { filter: none; }
+}

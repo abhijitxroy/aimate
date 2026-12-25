@@ -19,14 +19,15 @@ class PagesBuildTests(unittest.TestCase):
             self.assertNotIn('"/static/', html)
             self.assertIn('id="conversations"', html)
             self.assertIn('id="question"', html)
-            self.assertLess(html.index("pages/preview.js"), html.index("app/static/app.js"))
+            self.assertLess(html.index("pages/console/demo.js"), html.index("pages/console/static/app.js"))
+            self.assertIn("connect-src 'none'", html)
             self.assertEqual(
-                (output / "app/static/app.js").read_bytes(),
-                (pages.ROOT / "app/static/app.js").read_bytes(),
+                (output / "pages/console/static/app.js").read_bytes(),
+                (pages.CONSOLE / "static/app.js").read_bytes(),
             )
             files = {p.relative_to(output).as_posix() for p in output.rglob("*") if p.is_file()}
             self.assertTrue(all(p in {"index.html", ".nojekyll"} or
-                                p.startswith(("app/static/", "pages/")) for p in files))
+                                p.startswith("pages/") for p in files))
             self.assertFalse(any(p.endswith((".db", ".sqlite", ".env", ".py")) for p in files))
 
     def test_refuse_existing_output_with_unrelated_data(self):

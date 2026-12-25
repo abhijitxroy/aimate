@@ -1,0 +1,10 @@
+.followup-dock { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 5px; margin-block-end: 4px; }
+.running-count, .followup-control { display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; font-size: 11px; line-height: 1.3; }
+.running-count { padding: 4px 7px; color: var(--text); border: 1px solid var(--line); background: color-mix(in srgb, var(--panel) 60%, transparent); }
+.running-meters { display: inline-flex; gap: 3px; }
+.running-meters i { width: 4px; height: 9px; border-radius: 3px; background: var(--line); }
+.running-meters .active { background: var(--success, #7de8ab); }
+.followup-control { padding: 4px 8px; color: var(--text); }
+.followup-note { color: var(--muted); font-size: 11px; }
+.followup-note:empty { display: none; }
+.review-price { color: var(--text); }

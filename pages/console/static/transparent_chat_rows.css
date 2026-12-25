@@ -1,0 +1,74 @@
+#conversations {
+  --project-accent: var(--accent);
+  --project-selected: #ff812d;
+  --project-label: color-mix(in srgb, var(--project-accent) 74%, var(--text));
+}
+:root[data-theme="beige"] #conversations { --project-selected: #a54508; }
+:root[data-theme="custom"] #conversations { --project-selected: #ffdfbb; }
+/* Use the logo's blue fill and light-blue stroke for readable text on Glass. */
+:root[data-theme="glass"] #conversations {
+  --project-logo-blue: #0878cc;
+  --project-logo-light: #b9ddff;
+  --project-accent: color-mix(in srgb, var(--project-logo-blue) 54%, var(--project-logo-light));
+  --project-label: var(--project-accent);
+  --project-text: #ececf1;
+  --project-secondary: #c5c5d2;
+}
+#conversations :is(.conversation-group > summary, .conversation-label) {
+  font-size: clamp(13px, var(--aimate-text-size, 14px), 18px);
+  line-height: 1.4;
+  text-shadow: none;
+}
+#conversations .conversation-group > summary { color: var(--project-label); }
+#conversations .group-name { font-weight: 600; }
+#conversations .conversation-row .conversation-label { color: var(--project-text, var(--text)); font-weight: 400; }
+#conversations .conversation-row.active { position: relative; }
+#conversations .conversation-row.active::before {
+  content: "";
+  position: absolute;
+  inset-inline-start: 0;
+  inset-block: 30%;
+  inline-size: 2px;
+  border-radius: 2px;
+  background: var(--project-selected);
+  pointer-events: none;
+}
+#conversations .conversation-row.active .conversation-label {
+  color: var(--project-selected);
+}
+#conversations :is(.recent-heading, .group-empty) {
+  color: var(--project-secondary, color-mix(in srgb, var(--muted) 76%, var(--text)));
+  font-size: 12px;
+  line-height: 1.4;
+}
+#conversations .group-children { border-color: color-mix(in srgb, var(--project-accent) 30%, var(--line)); }
+.transparent-chat-rows #conversations :is(
+  .conversation-row, .conversation-row:hover, .conversation-row.active,
+  .conversation-group > summary, .conversation-group > summary:hover,
+  .conversation-row > button, .conversation-more:hover
+) {
+  background: transparent; background-image: none; box-shadow: none;
+}
+.transparent-chat-rows #conversations .conversation-row:not(.active):hover .conversation-label {
+  color: var(--project-accent);
+}
+.transparent-chat-rows #conversations .conversation-group > summary:hover .group-name {
+  color: var(--project-accent);
+}
+.transparent-chat-rows #conversations .conversation-row:focus-within .conversation-label {
+  text-decoration: underline; text-underline-offset: 3px;
+}
+
+@media (forced-colors: none) {
+  @supports (background-clip: text) {
+    :root[data-theme="glass"] #conversations .group-name {
+      background-image: linear-gradient(180deg, var(--project-logo-light), var(--project-accent) 68%);
+      background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+  }
+}
+
+@media (forced-colors: active) {
+  #conversations .conversation-row.active .conversation-label { text-decoration: underline; }
+}
