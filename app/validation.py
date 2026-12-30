@@ -37,7 +37,8 @@ def number(value):
 def ref(value):
     if not isinstance(value, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._/-]{0,199}", value):
         raise ValueError("Invalid branch or ref")
-    if ".." in value or "//" in value or value.endswith(("/", ".", ".lock")):
+    if ".." in value or "//" in value or (value.endswith(("/", ".")) or any(
+            part.startswith(".") or part.endswith(".lock") for part in value.split("/"))):
         raise ValueError("Invalid branch or ref")
     return value
 
