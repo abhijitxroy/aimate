@@ -90,6 +90,16 @@ or follow the [local setup guide](docs/live-setup.md) for live model and service
   </tr>
   <tr>
     <td width="42%" valign="middle">
+      <h3>Bedrock token expiry alerts</h3>
+      <p>In workspaces with TokenGen, the notification bell warns you when your Bedrock token has less than 24 hours left. Open the alert to see the expiry time in UTC.</p>
+      <p>Open TokenGen in AiMate or your usual browser to generate a new key. Follow the link to <strong>AI model settings</strong>, paste the key and select <strong>Connect</strong> to save and test it.</p>
+    </td>
+    <td width="58%" valign="middle" align="center">
+      <a href="docs/assets/aimate-walkthrough-alerts.webp"><img src="docs/assets/aimate-walkthrough-alerts.webp" alt="AiMate notification showing the Bedrock token expiry time and links to TokenGen and AI model settings." width="384"></a>
+    </td>
+  </tr>
+  <tr>
+    <td width="42%" valign="middle">
       <h3>Tools at your fingertips</h3>
       <p>Open Favorites, Utilities, My Diary, To-do, and usage from the workspace sidebar.</p>
       <p>The shortcuts stay alongside your projects and recent chats, where you can return to the investigation quickly.</p>
